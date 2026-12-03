@@ -1,0 +1,754 @@
+package com.muzrc.myservis.ui.records
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.FileProvider
+import coil.compose.AsyncImage
+import com.muzrc.myservis.BuildConfig
+import com.muzrc.myservis.data.local.ServiceCategory
+import com.muzrc.myservis.data.local.ServiceRecordEntity
+import com.muzrc.myservis.data.local.ServiceTemplates
+import com.muzrc.myservis.data.local.VehicleEntity
+import com.muzrc.myservis.ui.MainViewModel
+import com.muzrc.myservis.ui.components.DatePickerField
+import com.muzrc.myservis.ui.components.FormatUtils
+import java.io.File
+import java.util.Calendar
+
+@Composable
+fun RecordsScreen(
+    vm: MainViewModel,
+    onOpenNewRecord: (Long?) -> Unit,
+    onEditRecord: (ServiceRecordEntity) -> Unit
+) {
+    val vehicles by vm.vehicles.collectAsState()
+    val records by vm.allRecords.collectAsState()
+    val vehicleMap = remember(vehicles) { vehicles.associateBy { it.id } }
+
+    var searchQuery by remember { mutableStateOf("") }
+    var filterVehicleId by remember { mutableStateOf<Long?>(null) }
+    var filterYear by remember { mutableStateOf<Int?>(null) }
+    var previewImagePath by remember { mutableStateOf<String?>(null) }
+    var deleteCandidate by remember { mutableStateOf<ServiceRecordEntity?>(null) }
+
+    val availableYears = remember(records) {
+        records.map {
+            Calendar.getInstance().apply { timeInMillis = it.serviceDateMillis }.get(Calendar.YEAR)
+        }.distinct().sortedDescending()
+    }
+
+    val filtered = remember(records, searchQuery, filterVehicleId, filterYear) {
+        records.filter { r ->
+            val matchVehicle = filterVehicleId == null || r.vehicleId == filterVehicleId
+            val matchYear = filterYear == null || Calendar.getInstance()
+                .apply { timeInMillis = r.serviceDateMillis }.get(Calendar.YEAR) == filterYear
+            val q = searchQuery.trim()
+            val matchQuery = q.isEmpty() ||
+                r.title.contains(q, true) ||
+                r.workshopName.contains(q, true) ||
+                r.notes.contains(q, true) ||
+                ServiceCategory.fromNameOrLabel(r.category).label.contains(q, true)
+            matchVehicle && matchYear && matchQuery
+        }
+    }
+
+    Scaffold(
+        floatingActionButton = {
+            if (vehicles.isNotEmpty()) {
+                FloatingActionButton(onClick = { onOpenNewRecord(filterVehicleId) }) {
+                    Icon(Icons.Rounded.Add, contentDescription = "Tambah Rekod")
+                }
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Cari bengkel, alat ganti, bateri, kategori...") },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Kosongkan")
+                        }
+                    }
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Tapisan kenderaan & tahun
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = filterVehicleId == null,
+                    onClick = { filterVehicleId = null },
+                    label = { Text("Semua Kenderaan") }
+                )
+                vehicles.forEach { v ->
+                    FilterChip(
+                        selected = filterVehicleId == v.id,
+                        onClick = { filterVehicleId = if (filterVehicleId == v.id) null else v.id },
+                        label = { Text(v.plateNumber) }
+                    )
+                }
+                availableYears.forEach { yr ->
+                    FilterChip(
+                        selected = filterYear == yr,
+                        onClick = { filterYear = if (filterYear == yr) null else yr },
+                        label = { Text("$yr") }
+                    )
+                }
+            }
+
+            if (filtered.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        if (vehicles.isEmpty()) "Tambah kenderaan di tab Kenderaan dahulu."
+                        else "Tiada rekod servis ditemui. Tekan + untuk mula atau masukkan rekod lampau.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(filtered, key = { it.id }) { record ->
+                        val v = vehicleMap[record.vehicleId]
+                        RecordItemCard(
+                            record = record,
+                            vehicleLabel = if (v != null) "${v.name} (${v.plateNumber})" else "-",
+                            onEdit = { onEditRecord(record) },
+                            onDelete = { deleteCandidate = record },
+                            onViewReceipt = { record.receiptImagePath?.let { previewImagePath = it } }
+                        )
+                    }
+                    item { Spacer(Modifier.height(72.dp)) }
+                }
+            }
+        }
+    }
+
+    if (deleteCandidate != null) {
+        AlertDialog(
+            onDismissRequest = { deleteCandidate = null },
+            title = { Text("Padam Rekod Servis?") },
+            text = { Text("Rekod '${deleteCandidate?.title}' akan dipadam secara kekal.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleteCandidate?.let { vm.deleteServiceRecord(it) }
+                    deleteCandidate = null
+                }) { Text("Padam", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteCandidate = null }) { Text("Batal") }
+            }
+        )
+    }
+
+    if (previewImagePath != null) {
+        Dialog(
+            onDismissRequest = { previewImagePath = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.94f)
+                    .clip(RoundedCornerShape(16.dp))
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Gambar Resit Disimpan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        IconButton(onClick = { previewImagePath = null }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Tutup")
+                        }
+                    }
+                    AsyncImage(
+                        model = File(previewImagePath!!),
+                        contentDescription = "Resit",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(480.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordItemCard(
+    record: ServiceRecordEntity,
+    vehicleLabel: String,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onViewReceipt: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(record.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "$vehicleLabel • ${FormatUtils.formatDate(record.serviceDateMillis)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    FormatUtils.formatRm(record.costRm),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        ServiceCategory.fromNameOrLabel(record.category).label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+                Text(FormatUtils.formatKm(record.odometerKm), style = MaterialTheme.typography.labelMedium)
+                if (record.workshopName.isNotBlank()) {
+                    Text("• ${record.workshopName}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            if (record.notes.isNotBlank()) {
+                Text(record.notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            if (record.nextServiceDateMillis != null || record.nextServiceOdometerKm != null) {
+                val nextInfo = buildList {
+                    record.nextServiceDateMillis?.let { add(FormatUtils.formatShortDate(it)) }
+                    record.nextServiceOdometerKm?.let { add(FormatUtils.formatKm(it)) }
+                }.joinToString(" / ")
+                Text(
+                    "Servis seterusnya: $nextInfo",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (!record.receiptImagePath.isNullOrBlank() && File(record.receiptImagePath).exists()) {
+                    TextButton(onClick = onViewReceipt) {
+                        Icon(Icons.Rounded.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.size(4.dp))
+                        Text("Lihat Resit")
+                    }
+                }
+                IconButton(onClick = onEdit) {
+                    Icon(Icons.Rounded.Edit, contentDescription = "Edit")
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Rounded.Delete, contentDescription = "Padam", tint = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ServiceRecordFormDialog(
+    vm: MainViewModel,
+    vehicles: List<VehicleEntity>,
+    editingRecord: ServiceRecordEntity?,
+    initialVehicleId: Long?,
+    notificationBanner: String? = null,
+    clearNotifId: Int? = null,
+    completedSourceRecordId: Long? = null,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val isScanningAi by vm.isScanningAi.collectAsState()
+
+    val defaultVehicle = remember(vehicles, editingRecord, initialVehicleId) {
+        vehicles.firstOrNull { it.id == (editingRecord?.vehicleId ?: initialVehicleId) } ?: vehicles.first()
+    }
+
+    var selectedVehicle by remember { mutableStateOf(defaultVehicle) }
+    var vehicleMenuExpanded by remember { mutableStateOf(false) }
+
+    var title by remember { mutableStateOf(editingRecord?.title ?: "") }
+    var category by remember {
+        mutableStateOf(ServiceCategory.fromNameOrLabel(editingRecord?.category))
+    }
+    var categoryMenuExpanded by remember { mutableStateOf(false) }
+
+    var serviceDateMillis by remember {
+        mutableStateOf(editingRecord?.serviceDateMillis ?: System.currentTimeMillis())
+    }
+    var odometerText by remember {
+        mutableStateOf(
+            (editingRecord?.odometerKm ?: defaultVehicle.currentOdometer).takeIf { it > 0 }?.toString() ?: ""
+        )
+    }
+    var costText by remember {
+        mutableStateOf(editingRecord?.costRm?.takeIf { it > 0 }?.toString() ?: "")
+    }
+    var workshop by remember { mutableStateOf(editingRecord?.workshopName ?: "") }
+    var notes by remember { mutableStateOf(editingRecord?.notes ?: "") }
+    var receiptPath by remember { mutableStateOf(editingRecord?.receiptImagePath) }
+
+    var nextDateMillis by remember {
+        mutableStateOf(
+            editingRecord?.nextServiceDateMillis
+                ?: FormatUtils.addMonths(serviceDateMillis, defaultVehicle.defaultIntervalMonths)
+        )
+    }
+    var nextOdoText by remember {
+        mutableStateOf(
+            editingRecord?.nextServiceOdometerKm?.toString()
+                ?: ((defaultVehicle.currentOdometer + defaultVehicle.defaultIntervalKm).takeIf { it > 0 }?.toString() ?: "")
+        )
+    }
+
+    var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
+
+    fun handlePickedUri(uri: Uri, useAi: Boolean) {
+        if (useAi) {
+            vm.scanReceiptAndSaveImage(
+                uri = uri,
+                onImageSaved = { receiptPath = it },
+                onExtracted = { data ->
+                    if (data.title.isNotBlank()) title = data.title
+                    category = ServiceCategory.fromNameOrLabel(data.category)
+                    FormatUtils.parseIsoDate(data.serviceDate)?.let { parsed ->
+                        serviceDateMillis = parsed
+                        if (data.nextServiceDate.isBlank()) {
+                            nextDateMillis = FormatUtils.addMonths(parsed, selectedVehicle.defaultIntervalMonths)
+                        }
+                    }
+                    if (data.costRm > 0) costText = String.format("%.2f", data.costRm)
+                    if (data.odometerKm > 0) {
+                        odometerText = data.odometerKm.toString()
+                        if (data.nextServiceOdometerKm <= 0) {
+                            nextOdoText = (data.odometerKm + selectedVehicle.defaultIntervalKm).toString()
+                        }
+                    }
+                    if (data.workshopName.isNotBlank()) workshop = data.workshopName
+                    if (data.notes.isNotBlank()) notes = data.notes
+                    FormatUtils.parseIsoDate(data.nextServiceDate)?.let { nextDateMillis = it }
+                    if (data.nextServiceOdometerKm > 0) nextOdoText = data.nextServiceOdometerKm.toString()
+                }
+            )
+        } else {
+            vm.saveReceiptOnly(uri) { receiptPath = it }
+        }
+    }
+
+    val galleryAiLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) handlePickedUri(uri, true)
+    }
+    val cameraAiLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val uri = tempCameraUri
+        if (ok && uri != null) handlePickedUri(uri, true)
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.96f)
+                .clip(RoundedCornerShape(20.dp))
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (editingRecord == null) "Rekod Servis Baharu" else "Edit Rekod Servis",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Tutup")
+                    }
+                }
+
+                if (!notificationBanner.isNullOrBlank()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            notificationBanner,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+
+                // Butang Imbas Resit AI
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text("Pengekstrak Resit AI (Google AI Studio)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        }
+                        if (isScanningAi) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Text("Menganalisis gambar resit...", style = MaterialTheme.typography.bodySmall)
+                            }
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val dir = File(context.cacheDir, "camera").apply { mkdirs() }
+                                        val f = File(dir, "cam_${System.currentTimeMillis()}.jpg")
+                                        val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.fileprovider", f)
+                                        tempCameraUri = uri
+                                        cameraAiLauncher.launch(uri)
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Rounded.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.size(4.dp))
+                                    Text("Kamera AI")
+                                }
+                                OutlinedButton(
+                                    onClick = { galleryAiLauncher.launch("image/*") },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.size(4.dp))
+                                    Text("Galeri AI")
+                                }
+                            }
+                        }
+                        if (!receiptPath.isNullOrBlank()) {
+                            Text("Gambar resit mampat dilampirkan.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+
+                // Templat Servis Pantas
+                Text("Templat Pantas:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    ServiceTemplates.list.forEach { tpl ->
+                        AssistChip(
+                            onClick = {
+                                title = tpl.defaultTitle
+                                category = tpl.category
+                                if (notes.isBlank()) notes = tpl.defaultNotes
+                            },
+                            label = { Text(tpl.name) }
+                        )
+                    }
+                }
+
+                // Pilih Kenderaan
+                ExposedDropdownMenuBox(
+                    expanded = vehicleMenuExpanded,
+                    onExpandedChange = { vehicleMenuExpanded = it }
+                ) {
+                    OutlinedTextField(
+                        value = "${selectedVehicle.name} (${selectedVehicle.plateNumber})",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Kenderaan") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = vehicleMenuExpanded) },
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = vehicleMenuExpanded,
+                        onDismissRequest = { vehicleMenuExpanded = false }
+                    ) {
+                        vehicles.forEach { v ->
+                            DropdownMenuItem(
+                                text = { Text("${v.name} (${v.plateNumber})") },
+                                onClick = {
+                                    selectedVehicle = v
+                                    vehicleMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Tajuk Servis *") },
+                    placeholder = { Text("Contoh: Servis Minyak Enjin 10,000 km") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Kategori
+                ExposedDropdownMenuBox(
+                    expanded = categoryMenuExpanded,
+                    onExpandedChange = { categoryMenuExpanded = it }
+                ) {
+                    OutlinedTextField(
+                        value = category.label,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Kategori") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuExpanded) },
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = categoryMenuExpanded,
+                        onDismissRequest = { categoryMenuExpanded = false }
+                    ) {
+                        ServiceCategory.entries.forEach { cat ->
+                            DropdownMenuItem(
+                                text = { Text(cat.label) },
+                                onClick = {
+                                    category = cat
+                                    categoryMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Tarikh Servis (sokong rekod lampau / backdated)
+                DatePickerField(
+                    label = "Tarikh Servis (Boleh pilih tarikh lalu)",
+                    selectedMillis = serviceDateMillis,
+                    onDateSelected = { picked ->
+                        if (picked != null) {
+                            serviceDateMillis = picked
+                            nextDateMillis = FormatUtils.addMonths(picked, selectedVehicle.defaultIntervalMonths)
+                        }
+                    }
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = costText,
+                        onValueChange = { costText = it.filter { c -> c.isDigit() || c == '.' } },
+                        label = { Text("Kos (RM) *") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = odometerText,
+                        onValueChange = {
+                            val clean = it.filter(Char::isDigit)
+                            odometerText = clean
+                            val odo = clean.toIntOrNull()
+                            if (odo != null && odo > 0) {
+                                nextOdoText = (odo + selectedVehicle.defaultIntervalKm).toString()
+                            }
+                        },
+                        label = { Text("Odometer (km)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                OutlinedTextField(
+                    value = workshop,
+                    onValueChange = { workshop = it },
+                    label = { Text("Nama Bengkel / Pusat Servis") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Nota / Senarai Alat Ganti") },
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("Jadual Servis Seterusnya (Notifikasi 2 Minggu Sebelum):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+
+                DatePickerField(
+                    label = "Tarikh Servis Seterusnya",
+                    selectedMillis = nextDateMillis,
+                    onDateSelected = { nextDateMillis = it },
+                    allowClear = true
+                )
+
+                OutlinedTextField(
+                    value = nextOdoText,
+                    onValueChange = { nextOdoText = it.filter(Char::isDigit) },
+                    label = { Text("Anggaran Mileage Seterusnya (km)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                        Text("Batal")
+                    }
+                    Button(
+                        onClick = {
+                            val cleanTitle = title.trim().ifBlank { category.label }
+                            val record = ServiceRecordEntity(
+                                id = editingRecord?.id ?: 0L,
+                                vehicleId = selectedVehicle.id,
+                                title = cleanTitle,
+                                category = category.name,
+                                serviceDateMillis = serviceDateMillis,
+                                odometerKm = odometerText.toIntOrNull() ?: selectedVehicle.currentOdometer,
+                                costRm = costText.toDoubleOrNull() ?: 0.0,
+                                workshopName = workshop.trim(),
+                                notes = notes.trim(),
+                                receiptImagePath = receiptPath,
+                                nextServiceDateMillis = nextDateMillis,
+                                nextServiceOdometerKm = nextOdoText.toIntOrNull(),
+                                snoozedUntilMillis = null,
+                                reminderCompleted = false
+                            )
+                            vm.saveServiceRecord(
+                                record = record,
+                                clearNotifId = clearNotifId,
+                                completedSourceRecordId = completedSourceRecordId
+                            )
+                            onDismiss()
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Simpan", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
