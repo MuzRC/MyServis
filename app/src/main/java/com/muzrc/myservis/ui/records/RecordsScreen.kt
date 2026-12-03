@@ -400,7 +400,7 @@ fun ServiceRecordFormDialog(
     var receiptPath by remember { mutableStateOf(editingRecord?.receiptImagePath) }
 
     var nextDateMillis by remember {
-        mutableStateOf(
+        mutableStateOf<Long?>(
             editingRecord?.nextServiceDateMillis
                 ?: FormatUtils.addMonths(serviceDateMillis, defaultVehicle.defaultIntervalMonths)
         )
