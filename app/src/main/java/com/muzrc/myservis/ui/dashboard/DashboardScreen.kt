@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -78,6 +79,7 @@ import com.muzrc.myservis.ui.theme.HeroOverdueStart
 import com.muzrc.myservis.ui.theme.OkGreen
 import com.muzrc.myservis.ui.theme.WarnAmber
 import java.util.Calendar
+import java.util.Locale
 
 @Composable
 fun DashboardScreen(
@@ -168,6 +170,10 @@ fun DashboardScreen(
         }.sumOf { it.costRm }
     }
     val totalCost = remember(vehicleRecords) { vehicleRecords.sumOf { it.costRm } }
+    val totalPartsCost = remember(vehicleRecords) { vehicleRecords.sumOf { it.partsCostRm } }
+    val totalLaborCost = remember(vehicleRecords) { vehicleRecords.sumOf { it.laborCostRm } }
+    val splitTotalCost = totalPartsCost + totalLaborCost
+    val unsplitLegacyCost = (totalCost - splitTotalCost).coerceAtLeast(0.0)
 
     val costPerKm = remember(vehicleRecords, activeVehicle.currentOdometer) {
         if (vehicleRecords.isEmpty()) 0.0
@@ -419,7 +425,82 @@ fun DashboardScreen(
         ) {
             StatCard(strings.costYearLabel(thisYear), FormatUtils.formatRm(yearCost), Modifier.weight(1f))
             StatCard(strings.totalAllLabel, FormatUtils.formatRm(totalCost), Modifier.weight(1f))
-            StatCard(strings.costPerKmLabel, String.format("RM %.2f", costPerKm), Modifier.weight(1f))
+            StatCard(strings.costPerKmLabel, String.format(Locale.US, "RM %.2f", costPerKm), Modifier.weight(1f))
+        }
+
+        // PECAHAN HARGA PART VS KOS UPAH
+        ModernCard(verticalSpacing = 11) {
+            SectionHeader(title = strings.partsVsLaborTitle)
+
+            val partsPct = if (splitTotalCost > 0.0) {
+                ((totalPartsCost / splitTotalCost) * 100.0).toInt().coerceIn(0, 100)
+            } else 0
+            val laborPct = if (splitTotalCost > 0.0) (100 - partsPct) else 0
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CostSplitBox(
+                    label = strings.partsLabel,
+                    amount = FormatUtils.formatRm(totalPartsCost),
+                    percentText = if (splitTotalCost > 0.0) "$partsPct%" else null,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
+                )
+                CostSplitBox(
+                    label = strings.laborLabel,
+                    amount = FormatUtils.formatRm(totalLaborCost),
+                    percentText = if (splitTotalCost > 0.0) "$laborPct%" else null,
+                    accentColor = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (splitTotalCost > 0.0) {
+                val partsRatio = (totalPartsCost / splitTotalCost).toFloat().coerceIn(0f, 1f)
+                val laborRatio = (1f - partsRatio).coerceIn(0f, 1f)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    if (partsRatio > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .weight(partsRatio)
+                                .fillMaxHeight()
+                                .background(MaterialTheme.colorScheme.primary)
+                        )
+                    }
+                    if (laborRatio > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .weight(laborRatio)
+                                .fillMaxHeight()
+                                .background(MaterialTheme.colorScheme.secondary)
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    strings.partsLaborEmptyHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (unsplitLegacyCost > 0.005) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                InfoDetailRow(
+                    label = strings.unsplitLegacyLabel,
+                    value = FormatUtils.formatRm(unsplitLegacyCost),
+                    valueColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         // GRAF PERBELANJAAN 6 BULAN
@@ -599,6 +680,70 @@ fun DashboardScreen(
                 TextButton(onClick = { showDeleteDialog = false }) { Text(strings.cancel) }
             }
         )
+    }
+}
+
+@Composable
+private fun CostSplitBox(
+    label: String,
+    amount: String,
+    percentText: String?,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(accentColor)
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (percentText != null) {
+                    Text(
+                        text = percentText,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+            Text(
+                text = amount,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

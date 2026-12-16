@@ -107,16 +107,14 @@ REKOD STATUS KERJA
 - Naik Taraf Dwibahasa Penuh (Default English) & UI Moden (Fasa 1 - Fasa 4):
   * Suis bahasa English (lalai) / Bahasa Melayu di Settings, kamus dwibahasa penuh (AppStrings.kt), antaramuka kad/butang moden sama tinggi, notifikasi peringatan, worker, updater & eksport PDF/CSV dwibahasa.
 - Ciri Baharu: Kalkulator, Timing Belt & Belting, Asingkan Harga Part & Kos Upah — Fasa 1:
-  * ServiceModels.kt: Tambah kategori TIMING_BELT (100,000 km / 24 bulan, dijejak dalam Component Health), tambah 9 sub-kategori belting (BeltSubCategory: Timing Belt, Timing Belt Kit, Fan/Serpentine Belt, Aircond Belt, Alternator Belt, Power Steering Belt, Tensioner & Idler Bearing, Water Pump & Oil Seal, CVT/V-Belt), tambah templat pantas Timing Belt, dan tambah medan partsCostRm & laborCostRm pada ServiceRecordEntity.
-  * AppDatabase.kt: Naik taraf pangkalan data ke versi 2 dengan MIGRATION_1_2 selamat supaya semua data kenderaan & rekod sedia ada kekal tanpa crash.
-  * GeminiApiClient.kt: Tambah sokongan kategori TIMING_BELT serta pengekstrakan automatik partsCostRm & laborCostRm daripada resit.
-  * AppStrings.kt: Tambah teks dwibahasa lengkap untuk Kalkulator, sub-kategori Belting, serta pecahan Harga Part vs Kos Upah.
-  * ExportManager.kt: Masukkan lajur Harga Part & Kos Upah dalam eksport CSV dan ringkasan/baris pecahan Part vs Upah dalam laporan PDF.
+  * ServiceModels.kt, AppDatabase.kt (v2 + MIGRATION_1_2), GeminiApiClient.kt, AppStrings.kt, dan ExportManager.kt.
+- Ciri Baharu: Kalkulator, Timing Belt & Belting, Asingkan Harga Part & Kos Upah — Fasa 2 (Lengkap):
+  * RecordsScreen.kt: Tambah dialog Kalkulator penuh (+, -, x, /, C, padam, =, Guna Jumlah) terus pada medan Harga Part, Kos Upah & Jumlah Kos; pisahkan input Harga Part (RM) & Kos Upah (RM) dengan kiraan jumlah automatik; tambah pemilih 9 sub-kategori Belting (Timing Belt, Kit, Fan/Serpentine, Aircond, Alternator, Power Steering, Bearing Tensioner/Idler, Water Pump & Oil Seal, CVT/V-Belt) yang auto-selaras dengan nota; paparkan pecahan Part & Upah pada kad senarai rekod.
+  * DashboardScreen.kt: Tambah kad "Parts vs Labor Spend / Harga Part vs Kos Upah" pada paparan utama dengan jumlah RM, peratusan, bar perbandingan dua warna, dan baki rekod lama belum dipecah jika ada.
 
 [SEDANG DILAKSANAKAN]
-- Ciri Baharu (Kalkulator, Timing Belt/Belting & Pecahan Part/Upah) Fasa 1 telah dijana dalam pakej MyServis_BeltCalc_Fasa1.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub.
+- Ciri Baharu (Kalkulator, Timing Belt/Belting & Pecahan Part/Upah) Fasa 2 telah dijana dalam pakej MyServis_BeltCalc_Fasa2.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub bagi binaan APK penuh.
 
 [DALAM PERANCANGAN]
-- Ciri Baharu: Kalkulator, Timing Belt & Belting, Asingkan Harga Part & Kos Upah — Fasa 2:
-  * RecordsScreen.kt: Tambah dialog Kalkulator (+, -, x, /, =, Guna Jumlah) pada medan Harga Part & Kos Upah, pisahkan input Parts (RM) & Labor (RM) dengan jumlah automatik, tambah pemilih cip sub-kategori Belting bila kategori Timing Belt & Belting dipilih, dan paparkan pecahan Part/Upah pada kad rekod.
-  * DashboardScreen.kt: Tambah kad "Parts vs Labor Spend / Harga Part vs Kos Upah" pada paparan utama dengan jumlah & bar perbandingan peratusan (serta baki rekod lama jika ada).
+- Ujian APK penuh pada telefon untuk mengesahkan Kalkulator, pilihan kategori/sub-kategori Timing Belt & Belting, pecahan Harga Part vs Kos Upah pada Dashboard & Rekod, serta migrasi DB v1 -> v2 tanpa kehilangan data.
+- Penambahbaikan lanjutan mengikut maklum balas selepas ujian.

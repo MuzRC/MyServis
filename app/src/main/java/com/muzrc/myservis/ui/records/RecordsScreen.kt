@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,7 +26,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Backspace
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DirectionsCar
@@ -74,10 +78,12 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import com.muzrc.myservis.BuildConfig
+import com.muzrc.myservis.data.local.BeltSubCategory
 import com.muzrc.myservis.data.local.ServiceCategory
 import com.muzrc.myservis.data.local.ServiceRecordEntity
 import com.muzrc.myservis.data.local.ServiceTemplates
 import com.muzrc.myservis.data.local.VehicleEntity
+import com.muzrc.myservis.data.prefs.AppLanguage
 import com.muzrc.myservis.ui.MainViewModel
 import com.muzrc.myservis.ui.components.DatePickerField
 import com.muzrc.myservis.ui.components.FormatUtils
@@ -89,6 +95,14 @@ import com.muzrc.myservis.ui.i18n.LocalAppStrings
 import java.io.File
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToLong
+
+private enum class CalcTarget {
+    PARTS,
+    LABOR,
+    TOTAL
+}
 
 private fun intervalMonthsFor(category: ServiceCategory, vehicle: VehicleEntity): Int {
     return if (category == ServiceCategory.MINYAK_ENJIN) {
@@ -123,6 +137,134 @@ private fun computeNextOdometerText(
     val kmInterval = intervalKmFor(category, vehicle)
     if (kmInterval <= 0 || odometerKm == null || odometerKm <= 0) return ""
     return (odometerKm + kmInterval).toString()
+}
+
+private fun formatDecimalInput(value: Double): String {
+    if (value <= 0.0) return ""
+    val rounded = (value * 100.0).roundToLong() / 100.0
+    return if (abs(rounded - rounded.toLong().toDouble()) < 0.0001) {
+        rounded.toLong().toString()
+    } else {
+        String.format(Locale.US, "%.2f", rounded)
+    }
+}
+
+private fun sanitizeDecimalInput(raw: String): String {
+    val sb = StringBuilder()
+    var hasDot = false
+    for (ch in raw) {
+        when {
+            ch.isDigit() -> sb.append(ch)
+            ch == '.' && !hasDot -> {
+                sb.append('.')
+                hasDot = true
+            }
+        }
+    }
+    return sb.toString()
+}
+
+private fun detectBeltsFromNotes(notes: String): Set<BeltSubCategory> {
+    if (notes.isBlank()) return emptySet()
+    val tokens = notes.split(",", "\n").map { it.trim() }.filter { it.isNotEmpty() }
+    return BeltSubCategory.entries.filter { belt ->
+        tokens.any { tok ->
+            tok.equals(belt.labelMs, ignoreCase = true) || tok.equals(belt.labelEn, ignoreCase = true)
+        }
+    }.toSet()
+}
+
+private fun toggleBeltInNotes(
+    currentNotes: String,
+    belt: BeltSubCategory,
+    isAdding: Boolean,
+    lang: AppLanguage
+): String {
+    val tokens = currentNotes.split(",")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .toMutableList()
+
+    if (isAdding) {
+        val exists = tokens.any {
+            it.equals(belt.labelMs, ignoreCase = true) || it.equals(belt.labelEn, ignoreCase = true)
+        }
+        if (!exists) {
+            tokens.add(belt.localizedLabel(lang))
+        }
+    } else {
+        tokens.removeAll {
+            it.equals(belt.labelMs, ignoreCase = true) || it.equals(belt.labelEn, ignoreCase = true)
+        }
+    }
+    return tokens.joinToString(", ")
+}
+
+private fun evaluateMathExpression(rawExpression: String): Double? {
+    val cleaned = rawExpression
+        .replace(" ", "")
+        .replace("×", "*")
+        .replace("÷", "/")
+        .trimEnd('+', '-', '*', '/', '.')
+    if (cleaned.isEmpty()) return null
+
+    var index = 0
+    val len = cleaned.length
+
+    fun parseNumber(): Double? {
+        val start = index
+        var hasDot = false
+        while (index < len && (cleaned[index].isDigit() || (cleaned[index] == '.' && !hasDot))) {
+            if (cleaned[index] == '.') hasDot = true
+            index++
+        }
+        if (start == index) return null
+        return cleaned.substring(start, index).toDoubleOrNull()
+    }
+
+    fun parseFactor(): Double? {
+        if (index >= len) return null
+        return when (cleaned[index]) {
+            '+' -> {
+                index++
+                parseFactor()
+            }
+            '-' -> {
+                index++
+                parseFactor()?.let { -it }
+            }
+            else -> parseNumber()
+        }
+    }
+
+    fun parseTerm(): Double? {
+        var left = parseFactor() ?: return null
+        while (index < len && (cleaned[index] == '*' || cleaned[index] == '/')) {
+            val op = cleaned[index++]
+            val right = parseFactor() ?: return null
+            left = if (op == '*') {
+                left * right
+            } else {
+                if (abs(right) < 1e-9) return null
+                left / right
+            }
+        }
+        return left
+    }
+
+    fun parseExpr(): Double? {
+        var left = parseTerm() ?: return null
+        while (index < len && (cleaned[index] == '+' || cleaned[index] == '-')) {
+            val op = cleaned[index++]
+            val right = parseTerm() ?: return null
+            left = if (op == '+') left + right else left - right
+        }
+        return left
+    }
+
+    val value = parseExpr() ?: return null
+    if (index != len || value.isNaN() || value.isInfinite()) return null
+    return (value * 100.0).roundToLong() / 100.0
 }
 
 @Composable
@@ -464,6 +606,24 @@ private fun RecordItemCard(
             )
         }
 
+        if (record.partsCostRm > 0.0 || record.laborCostRm > 0.0) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    text = strings.partsLaborInline(
+                        FormatUtils.formatRm(record.partsCostRm),
+                        FormatUtils.formatRm(record.laborCostRm)
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -595,12 +755,23 @@ fun ServiceRecordFormDialog(
     var odometerText by remember(editingRecord?.id, defaultVehicle.id) {
         mutableStateOf(initialOdoValue?.toString() ?: "")
     }
+    var partsCostText by remember(editingRecord?.id) {
+        mutableStateOf(formatDecimalInput(editingRecord?.partsCostRm ?: 0.0))
+    }
+    var laborCostText by remember(editingRecord?.id) {
+        mutableStateOf(formatDecimalInput(editingRecord?.laborCostRm ?: 0.0))
+    }
     var costText by remember(editingRecord?.id) {
-        mutableStateOf(editingRecord?.costRm?.takeIf { it > 0 }?.toString() ?: "")
+        mutableStateOf(formatDecimalInput(editingRecord?.costRm ?: 0.0))
     }
     var workshop by remember(editingRecord?.id) { mutableStateOf(editingRecord?.workshopName ?: "") }
     var notes by remember(editingRecord?.id) { mutableStateOf(editingRecord?.notes ?: "") }
+    var selectedBelts by remember(editingRecord?.id) {
+        mutableStateOf(detectBeltsFromNotes(editingRecord?.notes ?: ""))
+    }
     var receiptPath by remember(editingRecord?.id) { mutableStateOf(editingRecord?.receiptImagePath) }
+
+    var calcTarget by remember { mutableStateOf<CalcTarget?>(null) }
 
     var scheduleNextReminder by remember(editingRecord?.id, defaultVehicle.id) {
         mutableStateOf(
@@ -635,6 +806,13 @@ fun ServiceRecordFormDialog(
 
     var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
 
+    fun syncTotalFromPartsLabor(newParts: String, newLabor: String) {
+        val p = newParts.toDoubleOrNull() ?: 0.0
+        val l = newLabor.toDoubleOrNull() ?: 0.0
+        val sum = p + l
+        costText = if (sum > 0.0) formatDecimalInput(sum) else ""
+    }
+
     fun applyCategorySchedule(newCat: ServiceCategory, vehicle: VehicleEntity) {
         val months = intervalMonthsFor(newCat, vehicle)
         val kmInt = intervalKmFor(newCat, vehicle)
@@ -660,10 +838,22 @@ fun ServiceRecordFormDialog(
                     FormatUtils.parseIsoDate(data.serviceDate)?.let { parsed ->
                         serviceDateMillis = parsed
                     }
-                    if (data.costRm > 0) costText = String.format(Locale.US, "%.2f", data.costRm)
+                    if (data.partsCostRm > 0.0 || data.laborCostRm > 0.0) {
+                        partsCostText = formatDecimalInput(data.partsCostRm)
+                        laborCostText = formatDecimalInput(data.laborCostRm)
+                        val resolvedTotal = if (data.costRm > 0.0) data.costRm else (data.partsCostRm + data.laborCostRm)
+                        costText = formatDecimalInput(resolvedTotal)
+                    } else if (data.costRm > 0.0) {
+                        costText = formatDecimalInput(data.costRm)
+                    }
                     if (data.odometerKm > 0) odometerText = data.odometerKm.toString()
                     if (data.workshopName.isNotBlank()) workshop = data.workshopName
-                    if (data.notes.isNotBlank()) notes = data.notes
+                    if (data.notes.isNotBlank()) {
+                        notes = data.notes
+                        if (extractedCat == ServiceCategory.TIMING_BELT) {
+                            selectedBelts = detectBeltsFromNotes(data.notes)
+                        }
+                    }
 
                     val extractedNextDate = FormatUtils.parseIsoDate(data.nextServiceDate)
                     nextDateMillis = extractedNextDate
@@ -791,7 +981,7 @@ fun ServiceRecordFormDialog(
                     }
                 }
 
-                // Templat Servis Pantas
+                // Templat Servis Pantas (termasuk Timing Belt)
                 Text(
                     strings.quickTemplatesLabel,
                     style = MaterialTheme.typography.labelMedium,
@@ -809,7 +999,16 @@ fun ServiceRecordFormDialog(
                             onClick = {
                                 title = tpl.localizedTitle(lang)
                                 category = tpl.category
-                                if (notes.isBlank()) notes = tpl.localizedNotes(lang)
+                                if (tpl.category == ServiceCategory.TIMING_BELT) {
+                                    if (selectedBelts.isEmpty()) {
+                                        selectedBelts = setOf(BeltSubCategory.TIMING_BELT)
+                                        if (notes.isBlank()) {
+                                            notes = BeltSubCategory.TIMING_BELT.localizedLabel(lang)
+                                        }
+                                    }
+                                } else if (notes.isBlank()) {
+                                    notes = tpl.localizedNotes(lang)
+                                }
                                 applyCategorySchedule(tpl.category, selectedVehicle)
                             },
                             shape = RoundedCornerShape(12.dp),
@@ -900,6 +1099,104 @@ fun ServiceRecordFormDialog(
                     }
                 }
 
+                // Sub-Kategori Belting (apabila Timing Belt & Belting dipilih)
+                if (category == ServiceCategory.TIMING_BELT) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    strings.beltSubCategoriesTitle,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    strings.beltSubCategoriesHint,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            val beltRows = remember { BeltSubCategory.entries.chunked(2) }
+                            beltRows.forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    rowItems.forEach { belt ->
+                                        val isPicked = belt in selectedBelts
+                                        Surface(
+                                            onClick = {
+                                                val adding = !isPicked
+                                                selectedBelts = if (adding) {
+                                                    selectedBelts + belt
+                                                } else {
+                                                    selectedBelts - belt
+                                                }
+                                                notes = toggleBeltInNotes(notes, belt, adding, lang)
+                                            },
+                                            shape = RoundedCornerShape(11.dp),
+                                            color = if (isPicked) {
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.surface
+                                            },
+                                            border = BorderStroke(
+                                                width = if (isPicked) 1.4.dp else 1.dp,
+                                                color = if (isPicked) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.outlineVariant
+                                                }
+                                            ),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 9.dp, vertical = 9.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                if (isPicked) {
+                                                    Icon(
+                                                        Icons.Rounded.Check,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                }
+                                                Text(
+                                                    text = belt.localizedLabel(lang),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = if (isPicked) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isPicked) {
+                                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    },
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (rowItems.size == 1) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Tarikh Servis (sokong rekod lampau / backdated)
                 DatePickerField(
                     label = strings.serviceDateLabel,
@@ -916,11 +1213,96 @@ fun ServiceRecordFormDialog(
                     }
                 )
 
+                // Pecahan Harga Part & Kos Upah (dengan butang Kalkulator)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = partsCostText,
+                        onValueChange = {
+                            val clean = sanitizeDecimalInput(it)
+                            partsCostText = clean
+                            syncTotalFromPartsLabor(clean, laborCostText)
+                        },
+                        label = {
+                            Text(
+                                strings.partsCostRmLabel,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        trailingIcon = {
+                            Icon(
+                                Icons.Rounded.Calculate,
+                                contentDescription = strings.openCalculatorDesc,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { calcTarget = CalcTarget.PARTS }
+                                    .padding(6.dp)
+                                    .size(20.dp)
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = laborCostText,
+                        onValueChange = {
+                            val clean = sanitizeDecimalInput(it)
+                            laborCostText = clean
+                            syncTotalFromPartsLabor(partsCostText, clean)
+                        },
+                        label = {
+                            Text(
+                                strings.laborCostRmLabel,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        trailingIcon = {
+                            Icon(
+                                Icons.Rounded.Calculate,
+                                contentDescription = strings.openCalculatorDesc,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { calcTarget = CalcTarget.LABOR }
+                                    .padding(6.dp)
+                                    .size(20.dp)
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Jumlah Kos (auto-kira daripada Part + Upah, atau isi terus dengan Kalkulator) & Odometer
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = costText,
-                        onValueChange = { costText = it.filter { c -> c.isDigit() || c == '.' } },
-                        label = { Text(strings.costRmLabel) },
+                        onValueChange = { costText = sanitizeDecimalInput(it) },
+                        label = {
+                            Text(
+                                strings.costRmLabel,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        trailingIcon = {
+                            Icon(
+                                Icons.Rounded.Calculate,
+                                contentDescription = strings.openCalculatorDesc,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { calcTarget = CalcTarget.TOTAL }
+                                    .padding(6.dp)
+                                    .size(20.dp)
+                            )
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
@@ -935,7 +1317,13 @@ fun ServiceRecordFormDialog(
                                 nextOdoText = computeNextOdometerText(clean.toIntOrNull(), category, selectedVehicle)
                             }
                         },
-                        label = { Text(strings.odometerKmLabel) },
+                        label = {
+                            Text(
+                                strings.odometerKmLabel,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
@@ -954,7 +1342,12 @@ fun ServiceRecordFormDialog(
 
                 OutlinedTextField(
                     value = notes,
-                    onValueChange = { notes = it },
+                    onValueChange = {
+                        notes = it
+                        if (category == ServiceCategory.TIMING_BELT) {
+                            selectedBelts = detectBeltsFromNotes(it)
+                        }
+                    },
                     label = { Text(strings.notesLabel) },
                     minLines = 2,
                     maxLines = 4,
@@ -1043,6 +1436,10 @@ fun ServiceRecordFormDialog(
                         text = strings.save,
                         onClick = {
                             val cleanTitle = title.trim().ifBlank { category.localizedLabel(lang) }
+                            val partsVal = (partsCostText.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                            val laborVal = (laborCostText.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                            val explicitTotal = (costText.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                            val finalTotal = if (explicitTotal > 0.0) explicitTotal else (partsVal + laborVal)
                             val finalNextDate = if (scheduleNextReminder) nextDateMillis else null
                             val finalNextOdo = if (scheduleNextReminder && (categoryUsesMileage || nextOdoText.isNotBlank())) {
                                 nextOdoText.toIntOrNull()?.takeIf { it > 0 }
@@ -1056,7 +1453,9 @@ fun ServiceRecordFormDialog(
                                 category = category.name,
                                 serviceDateMillis = serviceDateMillis,
                                 odometerKm = odometerText.toIntOrNull() ?: selectedVehicle.currentOdometer,
-                                costRm = costText.toDoubleOrNull() ?: 0.0,
+                                costRm = finalTotal,
+                                partsCostRm = partsVal,
+                                laborCostRm = laborVal,
                                 workshopName = workshop.trim(),
                                 notes = notes.trim(),
                                 receiptImagePath = receiptPath,
@@ -1071,6 +1470,245 @@ fun ServiceRecordFormDialog(
                                 completedSourceRecordId = completedSourceRecordId
                             )
                             onDismiss()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+
+    val activeCalcTarget = calcTarget
+    if (activeCalcTarget != null) {
+        val targetLabel = when (activeCalcTarget) {
+            CalcTarget.PARTS -> strings.partsCostRmLabel
+            CalcTarget.LABOR -> strings.laborCostRmLabel
+            CalcTarget.TOTAL -> strings.totalCostAutoLabel
+        }
+        val initialExpr = when (activeCalcTarget) {
+            CalcTarget.PARTS -> partsCostText
+            CalcTarget.LABOR -> laborCostText
+            CalcTarget.TOTAL -> costText
+        }
+        CalculatorDialog(
+            targetLabel = targetLabel,
+            initialExpression = initialExpr,
+            onDismiss = { calcTarget = null },
+            onConfirm = { resultValue ->
+                val formatted = formatDecimalInput(resultValue)
+                when (activeCalcTarget) {
+                    CalcTarget.PARTS -> {
+                        partsCostText = formatted
+                        syncTotalFromPartsLabor(formatted, laborCostText)
+                    }
+                    CalcTarget.LABOR -> {
+                        laborCostText = formatted
+                        syncTotalFromPartsLabor(partsCostText, formatted)
+                    }
+                    CalcTarget.TOTAL -> {
+                        costText = formatted
+                    }
+                }
+                calcTarget = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun CalculatorDialog(
+    targetLabel: String,
+    initialExpression: String,
+    onDismiss: () -> Unit,
+    onConfirm: (Double) -> Unit
+) {
+    val strings = LocalAppStrings.current
+    var expression by remember { mutableStateOf(initialExpression) }
+    val evaluated = remember(expression) { evaluateMathExpression(expression) }
+
+    fun appendToken(token: String) {
+        val ops = setOf('+', '-', '×', '÷')
+        if (token.length == 1 && token[0] in ops) {
+            val opChar = token[0]
+            if (expression.isEmpty()) {
+                if (opChar == '-') expression = "-"
+                return
+            }
+            val last = expression.last()
+            expression = if (last in ops) {
+                expression.dropLast(1) + opChar
+            } else {
+                expression + opChar
+            }
+            return
+        }
+        if (token == ".") {
+            val lastSegment = expression.takeLastWhile { it !in ops }
+            if ('.' in lastSegment) return
+            expression += if (lastSegment.isEmpty()) "0." else "."
+            return
+        }
+        expression += token
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxWidth(0.9f)
+                .clip(RoundedCornerShape(22.dp))
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            strings.calculatorTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            targetLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = strings.close)
+                    }
+                }
+
+                // Paparan hasil kiraan
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = expression.ifBlank { "0" },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.End
+                        )
+                        Text(
+                            text = evaluated?.let { FormatUtils.formatRm(it) } ?: "RM 0.00",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                // Pad kekunci kalkulator
+                val keyRows = listOf(
+                    listOf("C", "DEL", "÷", "×"),
+                    listOf("7", "8", "9", "-"),
+                    listOf("4", "5", "6", "+"),
+                    listOf("1", "2", "3", "="),
+                    listOf("0", "00", ".")
+                )
+
+                keyRows.forEach { rowKeys ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowKeys.forEach { key ->
+                            val isOperator = key in setOf("+", "-", "×", "÷")
+                            val isEquals = key == "="
+                            val isClear = key == "C" || key == "DEL"
+                            val keyWeight = if (key == "0" && rowKeys.size == 3) 2f else 1f
+
+                            val bgColor = when {
+                                isEquals -> MaterialTheme.colorScheme.primary
+                                isOperator -> MaterialTheme.colorScheme.primaryContainer
+                                isClear -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f)
+                                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            }
+                            val fgColor = when {
+                                isEquals -> MaterialTheme.colorScheme.onPrimary
+                                isOperator -> MaterialTheme.colorScheme.onPrimaryContainer
+                                isClear -> MaterialTheme.colorScheme.onSecondaryContainer
+                                else -> MaterialTheme.colorScheme.onSurface
+                            }
+
+                            Surface(
+                                onClick = {
+                                    when (key) {
+                                        "C" -> expression = ""
+                                        "DEL" -> if (expression.isNotEmpty()) expression = expression.dropLast(1)
+                                        "=" -> evaluated?.let { expression = formatDecimalInput(it).ifBlank { "0" } }
+                                        else -> appendToken(key)
+                                    }
+                                },
+                                shape = RoundedCornerShape(13.dp),
+                                color = bgColor,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                                modifier = Modifier
+                                    .weight(keyWeight)
+                                    .height(48.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (key == "DEL") {
+                                        Icon(
+                                            Icons.Rounded.Backspace,
+                                            contentDescription = strings.clear,
+                                            tint = fgColor,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    } else {
+                                        Text(
+                                            text = key,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = fgColor
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(2.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ModernOutlinedButton(
+                        text = strings.cancel,
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernPrimaryButton(
+                        text = strings.useTotalBtn,
+                        enabled = evaluated != null && evaluated >= 0.0,
+                        onClick = {
+                            evaluated?.takeIf { it >= 0.0 }?.let { onConfirm(it) }
                         },
                         modifier = Modifier.weight(1f)
                     )
