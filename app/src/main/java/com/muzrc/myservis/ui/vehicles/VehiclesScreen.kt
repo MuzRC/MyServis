@@ -1,5 +1,6 @@
 package com.muzrc.myservis.ui.vehicles
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,15 +25,11 @@ import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -51,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -58,6 +56,20 @@ import com.muzrc.myservis.data.local.VehicleEntity
 import com.muzrc.myservis.ui.MainViewModel
 import com.muzrc.myservis.ui.components.DatePickerField
 import com.muzrc.myservis.ui.components.FormatUtils
+import com.muzrc.myservis.ui.components.ModernCard
+import com.muzrc.myservis.ui.components.ModernOutlinedButton
+import com.muzrc.myservis.ui.components.ModernPrimaryButton
+import com.muzrc.myservis.ui.i18n.LocalAppLanguage
+import com.muzrc.myservis.ui.i18n.LocalAppStrings
+import java.util.Locale
+
+private fun canonicalVehicleType(raw: String?): String = when (raw?.trim()?.lowercase(Locale.US)) {
+    "kereta", "car" -> "Kereta"
+    "motosikal", "motorcycle" -> "Motosikal"
+    "mpv/suv" -> "MPV/SUV"
+    "4x4" -> "4x4"
+    else -> "Kereta"
+}
 
 @Composable
 fun VehiclesScreen(
@@ -65,14 +77,17 @@ fun VehiclesScreen(
     onEditVehicle: (VehicleEntity?) -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
+    val lang = LocalAppLanguage.current
     val vehicles by vm.vehicles.collectAsState()
     val records by vm.allRecords.collectAsState()
     var deleteCandidate by remember { mutableStateOf<VehicleEntity?>(null) }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
             FloatingActionButton(onClick = { onEditVehicle(null) }) {
-                Icon(Icons.Rounded.Add, contentDescription = "Tambah Kenderaan")
+                Icon(Icons.Rounded.Add, contentDescription = strings.addVehicleTitle)
             }
         }
     ) { innerPadding ->
@@ -85,9 +100,10 @@ fun VehiclesScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    "Tekan butang + untuk menambah kereta atau motosikal anda.",
+                    strings.vehicleEmptyDescHome,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
                 )
             }
         } else {
@@ -102,70 +118,67 @@ fun VehiclesScreen(
                     val vRecords = records.filter { it.vehicleId == v.id }
                     val vTotal = vRecords.sumOf { it.costRm }
 
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ModernCard(verticalSpacing = 8) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(Icons.Rounded.DirectionsCar, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                    Column {
-                                        Text(v.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                        Text("${v.plateNumber} • ${v.vehicleType}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                                Row {
-                                    IconButton(onClick = { onEditVehicle(v) }) {
-                                        Icon(Icons.Rounded.Edit, contentDescription = "Edit")
-                                    }
-                                    IconButton(onClick = { deleteCandidate = v }) {
-                                        Icon(Icons.Rounded.Delete, contentDescription = "Padam", tint = MaterialTheme.colorScheme.error)
-                                    }
+                                Icon(Icons.Rounded.DirectionsCar, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Column {
+                                    Text(v.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "${v.plateNumber} • ${strings.vehicleTypeLabel(v.vehicleType)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
-
-                            Text(
-                                "Odometer: ${FormatUtils.formatKm(v.currentOdometer)} • Selang: ${v.defaultIntervalMonths} bln / ${FormatUtils.formatKm(v.defaultIntervalKm)}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Text(
-                                "Jumlah Servis: ${vRecords.size} rekod (${FormatUtils.formatRm(vTotal)})",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                "Roadtax: ${FormatUtils.formatDate(v.roadtaxExpiryMillis)} • Insurans: ${FormatUtils.formatDate(v.insuranceExpiryMillis)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            OutlinedButton(
-                                onClick = {
-                                    vm.exportVehiclePdf(v) { pdfFile ->
-                                        FormatUtils.shareFile(
-                                            context,
-                                            pdfFile,
-                                            "application/pdf",
-                                            "Kongsi Laporan Servis PDF (${v.plateNumber})"
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.size(6.dp))
-                                Text("Eksport Laporan Sejarah Servis (PDF)")
+                            Row {
+                                IconButton(onClick = { onEditVehicle(v) }) {
+                                    Icon(Icons.Rounded.Edit, contentDescription = strings.edit)
+                                }
+                                IconButton(onClick = { deleteCandidate = v }) {
+                                    Icon(Icons.Rounded.Delete, contentDescription = strings.delete, tint = MaterialTheme.colorScheme.error)
+                                }
                             }
                         }
+
+                        Text(
+                            "${FormatUtils.formatKm(v.currentOdometer)} • ${strings.intervalValue(v.defaultIntervalMonths, FormatUtils.formatKm(v.defaultIntervalKm))}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            strings.totalServiceRecords(vRecords.size, FormatUtils.formatRm(vTotal)),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "${strings.roadtaxWord}: ${FormatUtils.formatDate(v.roadtaxExpiryMillis, lang)} • ${strings.insuranceWord}: ${FormatUtils.formatDate(v.insuranceExpiryMillis, lang)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        ModernOutlinedButton(
+                            text = strings.exportPdfBtn,
+                            icon = Icons.Rounded.PictureAsPdf,
+                            onClick = {
+                                vm.exportVehiclePdf(v) { pdfFile ->
+                                    FormatUtils.shareFile(
+                                        context,
+                                        pdfFile,
+                                        "application/pdf",
+                                        strings.sharePdfTitle(v.plateNumber)
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
                 item { Spacer(Modifier.height(72.dp)) }
@@ -174,18 +187,20 @@ fun VehiclesScreen(
     }
 
     if (deleteCandidate != null) {
+        val target = deleteCandidate!!
         AlertDialog(
             onDismissRequest = { deleteCandidate = null },
-            title = { Text("Padam Kenderaan?") },
-            text = { Text("Semua rekod servis untuk '${deleteCandidate?.name}' juga akan dipadam.") },
+            shape = RoundedCornerShape(20.dp),
+            title = { Text(strings.deleteVehicleTitle, fontWeight = FontWeight.Bold) },
+            text = { Text(strings.deleteVehicleMessage(target.name, target.plateNumber)) },
             confirmButton = {
                 TextButton(onClick = {
-                    deleteCandidate?.let { vm.deleteVehicle(it) }
+                    vm.deleteVehicle(target)
                     deleteCandidate = null
-                }) { Text("Padam", color = MaterialTheme.colorScheme.error) }
+                }) { Text(strings.delete, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteCandidate = null }) { Text("Batal") }
+                TextButton(onClick = { deleteCandidate = null }) { Text(strings.cancel) }
             }
         )
     }
@@ -199,9 +214,10 @@ fun VehicleFormDialog(
     clearNotifId: Int? = null,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     var name by remember(editingVehicle?.id) { mutableStateOf(editingVehicle?.name ?: "") }
     var plate by remember(editingVehicle?.id) { mutableStateOf(editingVehicle?.plateNumber ?: "") }
-    var type by remember(editingVehicle?.id) { mutableStateOf(editingVehicle?.vehicleType ?: "Kereta") }
+    var type by remember(editingVehicle?.id) { mutableStateOf(canonicalVehicleType(editingVehicle?.vehicleType)) }
 
     val categoryRows = remember {
         listOf(
@@ -215,13 +231,16 @@ fun VehicleFormDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
-                .fillMaxWidth(0.95f)
-                .clip(RoundedCornerShape(20.dp))
+                .fillMaxWidth(0.94f)
+                .clip(RoundedCornerShape(22.dp))
         ) {
             Column(
                 modifier = Modifier
-                    .padding(16.dp)
+                    .padding(18.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -231,19 +250,19 @@ fun VehicleFormDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        if (editingVehicle == null) "Tambah Kenderaan" else "Edit Kenderaan",
+                        if (editingVehicle == null) strings.addVehicleTitle else strings.editVehicleTitle,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Tutup")
+                        Icon(Icons.Rounded.Close, contentDescription = strings.close)
                     }
                 }
 
                 if (!notificationBanner.isNullOrBlank()) {
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -258,24 +277,26 @@ fun VehicleFormDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nama / Model Kenderaan *") },
-                    placeholder = { Text("Contoh: Proton Saga MC3") },
+                    label = { Text(strings.vehicleNameLabel) },
+                    placeholder = { Text(strings.vehicleNamePlaceholder) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 OutlinedTextField(
                     value = plate,
                     onValueChange = { plate = it.uppercase() },
-                    label = { Text("Nombor Plat *") },
-                    placeholder = { Text("Contoh: SAB1234A") },
+                    label = { Text(strings.plateNumberLabel) },
+                    placeholder = { Text(strings.plateNumberPlaceholder) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        "Kategori Kenderaan",
+                        strings.vehicleCategoryLabel,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -289,10 +310,13 @@ fun VehicleFormDialog(
                                 FilterChip(
                                     selected = type == category,
                                     onClick = { type = category },
+                                    shape = RoundedCornerShape(12.dp),
                                     label = {
                                         Text(
-                                            text = category,
+                                            text = strings.vehicleTypeLabel(category),
                                             maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
                                             textAlign = TextAlign.Center,
                                             modifier = Modifier.fillMaxWidth()
                                         )
@@ -308,14 +332,18 @@ fun VehicleFormDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                        Text("Batal")
-                    }
-                    Button(
+                    ModernOutlinedButton(
+                        text = strings.cancel,
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernPrimaryButton(
+                        text = strings.save,
+                        enabled = name.isNotBlank() && plate.isNotBlank(),
                         onClick = {
-                            if (name.isBlank() || plate.isBlank()) return@Button
+                            if (name.isBlank() || plate.isBlank()) return@ModernPrimaryButton
                             val entity = VehicleEntity(
                                 id = editingVehicle?.id ?: 0L,
                                 name = name.trim(),
@@ -333,11 +361,8 @@ fun VehicleFormDialog(
                             vm.saveVehicle(entity, clearNotifId = clearNotifId, selectAfterSave = true)
                             onDismiss()
                         },
-                        enabled = name.isNotBlank() && plate.isNotBlank(),
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Simpan", fontWeight = FontWeight.Bold)
-                    }
+                    )
                 }
             }
         }
@@ -352,6 +377,7 @@ fun VehicleServiceInfoDialog(
     clearNotifId: Int? = null,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     var odometer by remember(vehicle.id, vehicle.currentOdometer) {
         mutableStateOf(vehicle.currentOdometer.takeIf { it > 0 }?.toString() ?: "")
     }
@@ -373,15 +399,18 @@ fun VehicleServiceInfoDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
-                .fillMaxWidth(0.95f)
-                .clip(RoundedCornerShape(20.dp))
+                .fillMaxWidth(0.94f)
+                .clip(RoundedCornerShape(22.dp))
         ) {
             Column(
                 modifier = Modifier
-                    .padding(16.dp)
+                    .padding(18.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -390,7 +419,7 @@ fun VehicleServiceInfoDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Info Servis & Dokumen",
+                            strings.serviceInfoTitle,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
@@ -401,14 +430,14 @@ fun VehicleServiceInfoDialog(
                         )
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Tutup")
+                        Icon(Icons.Rounded.Close, contentDescription = strings.close)
                     }
                 }
 
                 if (!notificationBanner.isNullOrBlank()) {
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -423,9 +452,10 @@ fun VehicleServiceInfoDialog(
                 OutlinedTextField(
                     value = odometer,
                     onValueChange = { odometer = it.filter(Char::isDigit) },
-                    label = { Text("Odometer Semasa (km)") },
+                    label = { Text(strings.currentOdometerLabel) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -433,49 +463,57 @@ fun VehicleServiceInfoDialog(
                     OutlinedTextField(
                         value = intervalMonths,
                         onValueChange = { intervalMonths = it.filter(Char::isDigit) },
-                        label = { Text("Selang (Bulan)") },
+                        label = { Text(strings.intervalMonthsLabel) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = intervalKm,
                         onValueChange = { intervalKm = it.filter(Char::isDigit) },
-                        label = { Text("Selang (km)") },
+                        label = { Text(strings.intervalKmLabel) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
                     )
                 }
 
                 Text(
-                    "Peringatan Dokumen (Notifikasi 2 Minggu Sebelum):",
+                    strings.docRemindersTitle,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 DatePickerField(
-                    label = "Tarikh Tamat Roadtax",
+                    label = strings.roadtaxExpiryLabel,
                     selectedMillis = roadtaxMillis,
                     onDateSelected = { roadtaxMillis = it },
                     allowClear = true
                 )
 
                 DatePickerField(
-                    label = "Tarikh Tamat Insurans",
+                    label = strings.insuranceExpiryLabel,
                     selectedMillis = insuranceMillis,
                     onDateSelected = { insuranceMillis = it },
                     allowClear = true
                 )
 
+                Spacer(Modifier.height(2.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                        Text("Batal")
-                    }
-                    Button(
+                    ModernOutlinedButton(
+                        text = strings.cancel,
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ModernPrimaryButton(
+                        text = strings.save,
                         onClick = {
                             val updated = vehicle.copy(
                                 currentOdometer = odometer.toIntOrNull() ?: 0,
@@ -490,9 +528,7 @@ fun VehicleServiceInfoDialog(
                             onDismiss()
                         },
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Simpan", fontWeight = FontWeight.Bold)
-                    }
+                    )
                 }
             }
         }

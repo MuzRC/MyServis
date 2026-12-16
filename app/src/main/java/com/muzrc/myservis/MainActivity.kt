@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -36,6 +37,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -55,6 +57,7 @@ import com.muzrc.myservis.data.local.VehicleEntity
 import com.muzrc.myservis.ui.MainViewModel
 import com.muzrc.myservis.ui.PendingNotificationAction
 import com.muzrc.myservis.ui.dashboard.DashboardScreen
+import com.muzrc.myservis.ui.i18n.LocalAppStrings
 import com.muzrc.myservis.ui.onboarding.OnboardingScreen
 import com.muzrc.myservis.ui.records.RecordsScreen
 import com.muzrc.myservis.ui.records.ServiceRecordFormDialog
@@ -75,9 +78,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val themeMode by vm.themeMode.collectAsState()
+            val appLanguage by vm.appLanguage.collectAsState()
             val onboardingDone by vm.onboardingDone.collectAsState()
 
-            MyServisTheme(themeMode = themeMode) {
+            MyServisTheme(themeMode = themeMode, appLanguage = appLanguage) {
                 if (!onboardingDone) {
                     OnboardingScreen(onFinish = { vm.completeOnboarding() })
                 } else {
@@ -117,11 +121,12 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MyServisMainShell(vm: MainViewModel) {
-    val tabs = remember {
+    val strings = LocalAppStrings.current
+    val tabs = remember(strings) {
         listOf(
-            NavTab("Utama", Icons.Rounded.Dashboard),
-            NavTab("Rekod", Icons.Rounded.History),
-            NavTab("Tetapan", Icons.Rounded.Settings)
+            NavTab(strings.tabHome, Icons.Rounded.Dashboard),
+            NavTab(strings.tabRecords, Icons.Rounded.History),
+            NavTab(strings.tabSettings, Icons.Rounded.Settings)
         )
     }
 
@@ -165,8 +170,8 @@ private fun MyServisMainShell(vm: MainViewModel) {
         }
     }
 
-    // Buka borang automatik apabila pengguna tekan "Sudah" pada notifikasi
-    LaunchedEffect(pendingNotif, vehicles) {
+    // Buka borang automatik apabila pengguna tekan "Sudah / Done" pada notifikasi
+    LaunchedEffect(pendingNotif, vehicles, strings) {
         val action = pendingNotif ?: return@LaunchedEffect
         if (vehicles.isEmpty()) return@LaunchedEffect
 
@@ -175,7 +180,7 @@ private fun MyServisMainShell(vm: MainViewModel) {
                 currentTab = 0
                 editingRecord = null
                 recordFormVehicleId = action.vehicleId
-                recordFormBanner = "Menyelesaikan peringatan servis — notifikasi kekal sehingga anda tekan Simpan."
+                recordFormBanner = strings.notifBannerService
                 recordFormNotifId = action.notifId
                 recordFormSourceId = action.recordId
                 showRecordForm = true
@@ -183,10 +188,14 @@ private fun MyServisMainShell(vm: MainViewModel) {
             ReminderNotificationHelper.TYPE_ROADTAX, ReminderNotificationHelper.TYPE_INSURANCE -> {
                 val targetVehicle = vehicles.firstOrNull { it.id == action.vehicleId }
                 if (targetVehicle != null) {
-                    val label = if (action.type == ReminderNotificationHelper.TYPE_ROADTAX) "Roadtax" else "Insurans"
+                    val label = if (action.type == ReminderNotificationHelper.TYPE_ROADTAX) {
+                        strings.roadtaxWord
+                    } else {
+                        strings.insuranceWord
+                    }
                     currentTab = 0
                     serviceInfoVehicle = targetVehicle
-                    serviceInfoBanner = "Kemas kini tarikh tamat $label baharu — notifikasi kekal sehingga anda tekan Simpan."
+                    serviceInfoBanner = strings.notifBannerDoc(label)
                     serviceInfoNotifId = action.notifId
                     showServiceInfoForm = true
                 }
@@ -195,16 +204,22 @@ private fun MyServisMainShell(vm: MainViewModel) {
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Column {
+            Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground
+                    ),
                     title = {
                         Text(
-                            when (currentTab) {
-                                0 -> "MyServis"
-                                1 -> "Rekod Servis"
-                                else -> "Tetapan"
+                            text = when (currentTab) {
+                                0 -> strings.topBarHome
+                                1 -> strings.topBarRecords
+                                else -> strings.topBarSettings
                             },
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -213,25 +228,47 @@ private fun MyServisMainShell(vm: MainViewModel) {
                     VehicleTopTabBar(
                         vehicles = vehicles,
                         activeVehicleId = activeVehicle?.id,
+                        addLabel = strings.add,
                         onSelectVehicle = { vm.selectVehicle(it) },
                         onAddVehicle = {
                             editingVehicle = null
                             showVehicleForm = true
                         }
                     )
+                } else {
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
                 }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            NavigationBar {
-                tabs.forEachIndexed { idx, tab ->
-                    NavigationBarItem(
-                        selected = currentTab == idx,
-                        onClick = { currentTab = idx },
-                        icon = { Icon(tab.icon, contentDescription = tab.title) },
-                        label = { Text(tab.title) }
-                    )
+            Column {
+                HorizontalDivider(
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                )
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 0.dp
+                ) {
+                    tabs.forEachIndexed { idx, tab ->
+                        NavigationBarItem(
+                            selected = currentTab == idx,
+                            onClick = { currentTab = idx },
+                            icon = { Icon(tab.icon, contentDescription = tab.title) },
+                            label = {
+                                Text(
+                                    text = tab.title,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -341,6 +378,7 @@ private fun MyServisMainShell(vm: MainViewModel) {
 private fun VehicleTopTabBar(
     vehicles: List<VehicleEntity>,
     activeVehicleId: Long?,
+    addLabel: String,
     onSelectVehicle: (Long) -> Unit,
     onAddVehicle: () -> Unit
 ) {
@@ -349,7 +387,7 @@ private fun VehicleTopTabBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -361,7 +399,7 @@ private fun VehicleTopTabBar(
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        MaterialTheme.colorScheme.surface
                     },
                     border = BorderStroke(
                         width = if (isSelected) 1.5.dp else 1.dp,
@@ -370,12 +408,13 @@ private fun VehicleTopTabBar(
                         } else {
                             MaterialTheme.colorScheme.outlineVariant
                         }
-                    )
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.DirectionsCar,
@@ -385,19 +424,20 @@ private fun VehicleTopTabBar(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(17.dp)
                         )
                         Column {
                             Text(
                                 text = v.name,
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                 color = if (isSelected) {
                                     MaterialTheme.colorScheme.onPrimaryContainer
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
                                 },
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
@@ -408,7 +448,8 @@ private fun VehicleTopTabBar(
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
-                                maxLines = 1
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -419,33 +460,34 @@ private fun VehicleTopTabBar(
                 onClick = onAddVehicle,
                 shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
-                        contentDescription = "Tambah Kenderaan",
+                        contentDescription = addLabel,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Tambah",
-                        style = MaterialTheme.typography.labelMedium,
+                        text = addLabel,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
         )
     }
 }

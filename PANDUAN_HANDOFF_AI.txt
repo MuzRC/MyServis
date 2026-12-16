@@ -107,18 +107,17 @@ REKOD STATUS KERJA
 - Naik Taraf Dwibahasa Penuh (Default English) & UI Moden — Fasa 1:
   * PrefsManager.kt: Tambah AppLanguage (EN lalai, MS pilihan) dengan simpanan pantas untuk UI & latar belakang.
   * ui/i18n/AppStrings.kt (FAIL BAHARU): Kamus dwibahasa lengkap untuk semua skrin, dialog, mesej ViewModel, notifikasi, kemaskini APK, dan eksport PDF/CSV.
-  * Theme.kt: Palet warna, bentuk moden (ModernShapes), tipografi diperkemas (ModernTypography), serta CompositionLocal untuk bahasa aktif.
-  * ServiceModels.kt: Sokongan label kategori & templat dwibahasa (localizedLabel / localizedName / localizedTitle / localizedNotes).
-  * CommonComponents.kt: Tambah komponen moden (ModernCard, ModernPrimaryButton, ModernOutlinedButton, SectionHeader) untuk butang sebaris sama tinggi & kemas, serta DatePickerField/FormatUtils dwibahasa.
-  * MainViewModel.kt: Dedahkan appLanguage, tambah setAppLanguage(), dan tukar semua mesej, analitik graf 6 bulan serta status kesihatan komponen kepada dwibahasa.
+  * Theme.kt, ServiceModels.kt, CommonComponents.kt, MainViewModel.kt: Palet & komponen UI moden, label dwibahasa, dan aliran bahasa aktif.
+- Naik Taraf Dwibahasa Penuh (Default English) & UI Moden — Fasa 2:
+  * MainActivity.kt: Pautkan appLanguage ke MyServisTheme, tukar semua label bar atas, tab bawah & banner notifikasi ke dwibahasa, serta kemaskan bar tab kenderaan atas dan NavigationBar.
+  * DashboardScreen.kt: Modenkan Hero Card, kad Info Servis & Dokumen berbingkai halus, kad KPI 3 lajur, graf 6 bulan, bar kemajuan moden tanpa titik hujung, dan pastikan semua butang bersebelahan (Tambah Servis / Info & Dokumen, Edit Info / Padam) sama tinggi & satu baris tanpa patah teks.
+  * VehiclesScreen.kt: Modenkan VehicleFormDialog (3 medan asas + grid kategori 2x2 dwibahasa) & VehicleServiceInfoDialog dengan bucu 22dp, border halus, dan butang sama tinggi.
 
 [SEDANG DILAKSANAKAN]
-- Fasa 1 (Enjin Dwibahasa & Tema Moden) telah dijana dalam pakej MyServis_Dwibahasa_Fasa1.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub.
+- Fasa 2 (Navigasi, Skrin Utama & Kenderaan — Dwibahasa & UI Moden) telah dijana dalam pakej MyServis_Dwibahasa_Fasa2.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub.
 
 [DALAM PERANCANGAN]
-- Naik Taraf Dwibahasa Penuh & UI Moden — Fasa 2:
-  * MainActivity.kt, DashboardScreen.kt, dan VehiclesScreen.kt (sambung appLanguage ke tema, modenkan kad/butang sebaris sama tinggi tanpa patah baris, dwibahasa penuh).
 - Naik Taraf Dwibahasa Penuh & UI Moden — Fasa 3:
-  * RecordsScreen.kt, SettingsScreen.kt (pasang suis English / Bahasa Melayu di bahagian atas), dan OnboardingScreen.kt.
+  * RecordsScreen.kt, SettingsScreen.kt (pasang suis English / Bahasa Melayu di bahagian atas & kemaskan butang sama tinggi), dan OnboardingScreen.kt.
 - Naik Taraf Dwibahasa Penuh & UI Moden — Fasa 4:
   * ReminderNotificationHelper.kt, ReminderWorkersAndReceivers.kt, ExportManager.kt, dan ApkDownloadService.kt (notifikasi, toast tangguh, laporan PDF & CSV dwibahasa).
