@@ -142,16 +142,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveVehicle(
         vehicle: VehicleEntity,
-        clearNotifId: Int? = null
+        clearNotifId: Int? = null,
+        selectAfterSave: Boolean = false
     ) {
         viewModelScope.launch {
-            val id = if (vehicle.id == 0L) {
+            val isNew = vehicle.id == 0L
+            val id = if (isNew) {
                 dao.insertVehicle(vehicle)
             } else {
                 dao.updateVehicle(vehicle)
                 vehicle.id
             }
-            if (_selectedVehicleId.value <= 0L) {
+            if (isNew || selectAfterSave || _selectedVehicleId.value <= 0L) {
                 selectVehicle(id)
             }
             if (clearNotifId != null && clearNotifId > 0) {
@@ -175,6 +177,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 appCtx,
                 ReminderNotificationHelper.insuranceNotifId(vehicle.id)
             )
+            if (_selectedVehicleId.value == vehicle.id) {
+                val remaining = dao.getAllVehicles()
+                selectVehicle(remaining.firstOrNull()?.id ?: -1L)
+            }
             maybeAutoSyncDrive()
             _messages.emit("${vehicle.name} telah dipadam.")
         }

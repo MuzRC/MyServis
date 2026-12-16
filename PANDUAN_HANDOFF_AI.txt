@@ -1,73 +1,111 @@
+================================================================================
+PANDUAN HANDOFF AI — PROJEK MYSERVIS
+================================================================================
+
+[ARAHAN TETAP — DILARANG DIPADAM]
+1. Jana kod penuh untuk fail yang perlu diperbaiki dan simpan ke dalam folder zip sekali dengan laluan fail.
+2. Hanya bagi link download zip dalam chat dan jangan tunjuk kod. Fail panduan AI teks juga perlu dikemaskini setiap kali fail zip dijana.
+3. Jangan jana kod tanpa arahan.
+4. Bagi arahan termux git pull, rebase dan git push supaya tiada error masa push fail melalui termux.
+5. Sentiasa semak fail yang diperlukan dan minta pengguna bagi fail jika tiada dengan memberikan arahan termux salin fail ke folder download telefon.
+6. Jika kerja jana fail terlalu panjang sentiasa guna cara jana berfasa dan maklumkan kepada pengguna, semasa kerja berfasa jangan jana fail dari fasa sebelumnya kecuali jika ada fail perlu diubah.
+7. Sentiasa rekod senarai kerja yang sdh dilaksanakan, yang sedang dilaksanakan dan yang dalam perancangan untuk dilaksanakan.
+
+Arahan ini dilarang dipadam.
+
+================================================================================
+[STRUKTUR FAIL PROJEK — DILARANG PADAM / UBAH OLEH AI KECUALI JIKA ADA FAIL DIPADAM ATAU DIUBAH]
+================================================================================
 .
 ├── .github
-│   └── workflows
-│       └── build-apk.yml
+│   └── workflows
+│       └── build-apk.yml
 ├── .gitignore
-├── Panduan_Handoff_AI.txt
+├── PANDUAN_HANDOFF_AI.txt
 ├── README.md
 ├── app
-│   ├── build.gradle.kts
-│   ├── proguard-rules.pro
-│   └── src
-│       └── main
-│           ├── AndroidManifest.xml
-│           ├── java
-│           │   └── com
-│           │       └── muzrc
-│           │           └── myservis
-│           │               ├── MainActivity.kt
-│           │               ├── MyServisApp.kt
-│           │               ├── data
-│           │               │   ├── cloud
-│           │               │   │   └── GoogleDriveSyncManager.kt
-│           │               │   ├── export
-│           │               │   │   └── ExportManager.kt
-│           │               │   ├── local
-│           │               │   │   ├── AppDatabase.kt
-│           │               │   │   ├── MyServisDao.kt
-│           │               │   │   ├── ReceiptStorage.kt
-│           │               │   │   └── ServiceModels.kt
-│           │               │   ├── prefs
-│           │               │   │   └── PrefsManager.kt
-│           │               │   └── remote
-│           │               │       └── GeminiApiClient.kt
-│           │               ├── ui
-│           │               │   ├── MainViewModel.kt
-│           │               │   ├── components
-│           │               │   │   └── CommonComponents.kt
-│           │               │   ├── dashboard
-│           │               │   │   └── DashboardScreen.kt
-│           │               │   ├── onboarding
-│           │               │   │   └── OnboardingScreen.kt
-│           │               │   ├── records
-│           │               │   │   └── RecordsScreen.kt
-│           │               │   ├── settings
-│           │               │   │   └── SettingsScreen.kt
-│           │               │   ├── theme
-│           │               │   │   └── Theme.kt
-│           │               │   └── vehicles
-│           │               │       └── VehiclesScreen.kt
-│           │               ├── updater
-│           │               │   ├── ApkDownloadService.kt
-│           │               │   └── GitHubUpdater.kt
-│           │               └── worker
-│           │                   ├── ReminderNotificationHelper.kt
-│           │                   └── ReminderWorkersAndReceivers.kt
-│           └── res
-│               ├── drawable
-│               │   ├── ic_launcher_background.xml
-│               │   └── ic_launcher_foreground.xml
-│               ├── mipmap-anydpi-v26
-│               │   ├── ic_launcher.xml
-│               │   └── ic_launcher_round.xml
-│               ├── values
-│               │   ├── strings.xml
-│               │   └── themes.xml
-│               └── xml
-│                   └── file_paths.xml
+│   ├── build.gradle.kts
+│   ├── proguard-rules.pro
+│   └── src
+│       └── main
+│           ├── AndroidManifest.xml
+│           ├── java
+│           │   └── com
+│           │       └── muzrc
+│           │           └── myservis
+│           │               ├── MainActivity.kt
+│           │               ├── MyServisApp.kt
+│           │               ├── data
+│           │               │   ├── cloud
+│           │               │   │   └── GoogleDriveSyncManager.kt
+│           │               │   ├── export
+│           │               │   │   └── ExportManager.kt
+│           │               │   ├── local
+│           │               │   │   ├── AppDatabase.kt
+│           │               │   │   ├── MyServisDao.kt
+│           │               │   │   ├── ReceiptStorage.kt
+│           │               │   │   └── ServiceModels.kt
+│           │               │   ├── prefs
+│           │               │   │   └── PrefsManager.kt
+│           │               │   └── remote
+│           │               │       └── GeminiApiClient.kt
+│           │               ├── ui
+│           │               │   ├── MainViewModel.kt
+│           │               │   ├── components
+│           │               │   │   └── CommonComponents.kt
+│           │               │   ├── dashboard
+│           │               │   │   └── DashboardScreen.kt
+│           │               │   ├── onboarding
+│           │               │   │   └── OnboardingScreen.kt
+│           │               │   ├── records
+│           │               │   │   └── RecordsScreen.kt
+│           │               │   ├── settings
+│           │               │   │   └── SettingsScreen.kt
+│           │               │   ├── theme
+│           │               │   │   └── Theme.kt
+│           │               │   └── vehicles
+│           │               │       └── VehiclesScreen.kt
+│           │               ├── updater
+│           │               │   ├── ApkDownloadService.kt
+│           │               │   └── GitHubUpdater.kt
+│           │               └── worker
+│           │                   ├── ReminderNotificationHelper.kt
+│           │                   └── ReminderWorkersAndReceivers.kt
+│           └── res
+│               ├── drawable
+│               │   ├── ic_launcher_background.xml
+│               │   └── ic_launcher_foreground.xml
+│               ├── mipmap-anydpi-v26
+│               │   ├── ic_launcher.xml
+│               │   └── ic_launcher_round.xml
+│               ├── values
+│               │   ├── strings.xml
+│               │   └── themes.xml
+│               └── xml
+│                   └── file_paths.xml
 ├── build.gradle.kts
 ├── gradle.properties
 ├── push.sh
 └── settings.gradle.kts
 
 31 directories, 40 files
+
+================================================================================
+REKOD STATUS KERJA
+================================================================================
+
+[SUDAH DILAKSANAKAN]
+- Kemaskini PANDUAN_HANDOFF_AI.txt dengan struktur projek tetap, 7 arahan tetap, dan rekod status kerja.
+- Rombakan UI Pilihan B (Fasa 1):
+  * VehiclesScreen.kt: Ringkaskan VehicleFormDialog kepada 3 input asas sahaja (Nama / Model Kenderaan, Nombor Plat, Kategori Kenderaan) dengan susunan grid 2x2 supaya pilihan "4x4" tidak terhimpit menegak.
+  * VehiclesScreen.kt: Tambah dialog baharu VehicleServiceInfoDialog khusus untuk kemaskini Odometer, Selang Servis (Bulan & km), Tarikh Tamat Roadtax, dan Tarikh Tamat Insurans.
+  * MainViewModel.kt: Kemaskini saveVehicle() untuk auto-pilih kenderaan baharu sebaik disimpan, dan kemaskini deleteVehicle() untuk memilih kenderaan lain yang masih ada jika kenderaan aktif dipadam.
+
+[SEDANG DILAKSANAKAN]
+- Fasa 1 telah dijana dalam pakej MyServis_Fasa1.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub.
+
+[DALAM PERANCANGAN]
+- Rombakan UI Pilihan B (Fasa 2):
+  * MainActivity.kt: Ubah navigasi kepada bar tab kenderaan di bahagian atas ([ Kenderaan 1 ] [ Kenderaan 2 ] [ + ]) dan 3 tab bawah (Utama, Rekod, Tetapan). Pautkan notifikasi Roadtax & Insurans terus ke VehicleServiceInfoDialog.
+  * DashboardScreen.kt: Jadikan paparan utama kenderaan aktif dengan info servis lengkap, butang Edit Info Kenderaan (3 medan asas), butang Info Servis & Dokumen (Odo, Selang, Roadtax, Insurans), butang Padam Kenderaan, dan Eksport Laporan PDF.
+  * RecordsScreen.kt: Selaraskan paparan dan tambah rekod servis supaya terus terkunci mengikut kenderaan aktif yang dipilih pada tab atas.

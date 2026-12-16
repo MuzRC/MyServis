@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -198,14 +199,16 @@ fun VehicleFormDialog(
     clearNotifId: Int? = null,
     onDismiss: () -> Unit
 ) {
-    var name by remember { mutableStateOf(editingVehicle?.name ?: "") }
-    var plate by remember { mutableStateOf(editingVehicle?.plateNumber ?: "") }
-    var type by remember { mutableStateOf(editingVehicle?.vehicleType ?: "Kereta") }
-    var odometer by remember { mutableStateOf((editingVehicle?.currentOdometer ?: 0).takeIf { it > 0 }?.toString() ?: "") }
-    var intervalMonths by remember { mutableStateOf((editingVehicle?.defaultIntervalMonths ?: 6).toString()) }
-    var intervalKm by remember { mutableStateOf((editingVehicle?.defaultIntervalKm ?: 10000).toString()) }
-    var roadtaxMillis by remember { mutableStateOf(editingVehicle?.roadtaxExpiryMillis) }
-    var insuranceMillis by remember { mutableStateOf(editingVehicle?.insuranceExpiryMillis) }
+    var name by remember(editingVehicle?.id) { mutableStateOf(editingVehicle?.name ?: "") }
+    var plate by remember(editingVehicle?.id) { mutableStateOf(editingVehicle?.plateNumber ?: "") }
+    var type by remember(editingVehicle?.id) { mutableStateOf(editingVehicle?.vehicleType ?: "Kereta") }
+
+    val categoryRows = remember {
+        listOf(
+            listOf("Kereta", "Motosikal"),
+            listOf("MPV/SUV", "4x4")
+        )
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -220,7 +223,7 @@ fun VehicleFormDialog(
                 modifier = Modifier
                     .padding(16.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -256,7 +259,7 @@ fun VehicleFormDialog(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Nama / Model Kenderaan *") },
-                    placeholder = { Text("Contoh: Perodua Bezza 1.3") },
+                    placeholder = { Text("Contoh: Proton Saga MC3") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -270,12 +273,149 @@ fun VehicleFormDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Kereta", "Motosikal", "MPV/SUV", "4x4").forEach { t ->
-                        FilterChip(
-                            selected = type == t,
-                            onClick = { type = t },
-                            label = { Text(t) }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "Kategori Kenderaan",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    categoryRows.forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowItems.forEach { category ->
+                                FilterChip(
+                                    selected = type == category,
+                                    onClick = { type = category },
+                                    label = {
+                                        Text(
+                                            text = category,
+                                            maxLines = 1,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                        Text("Batal")
+                    }
+                    Button(
+                        onClick = {
+                            if (name.isBlank() || plate.isBlank()) return@Button
+                            val entity = VehicleEntity(
+                                id = editingVehicle?.id ?: 0L,
+                                name = name.trim(),
+                                plateNumber = plate.trim().uppercase(),
+                                vehicleType = type,
+                                currentOdometer = editingVehicle?.currentOdometer ?: 0,
+                                defaultIntervalMonths = editingVehicle?.defaultIntervalMonths ?: 6,
+                                defaultIntervalKm = editingVehicle?.defaultIntervalKm ?: 10000,
+                                roadtaxExpiryMillis = editingVehicle?.roadtaxExpiryMillis,
+                                insuranceExpiryMillis = editingVehicle?.insuranceExpiryMillis,
+                                roadtaxSnoozedUntilMillis = editingVehicle?.roadtaxSnoozedUntilMillis,
+                                insuranceSnoozedUntilMillis = editingVehicle?.insuranceSnoozedUntilMillis,
+                                createdAt = editingVehicle?.createdAt ?: System.currentTimeMillis()
+                            )
+                            vm.saveVehicle(entity, clearNotifId = clearNotifId, selectAfterSave = true)
+                            onDismiss()
+                        },
+                        enabled = name.isNotBlank() && plate.isNotBlank(),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Simpan", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun VehicleServiceInfoDialog(
+    vm: MainViewModel,
+    vehicle: VehicleEntity,
+    notificationBanner: String? = null,
+    clearNotifId: Int? = null,
+    onDismiss: () -> Unit
+) {
+    var odometer by remember(vehicle.id, vehicle.currentOdometer) {
+        mutableStateOf(vehicle.currentOdometer.takeIf { it > 0 }?.toString() ?: "")
+    }
+    var intervalMonths by remember(vehicle.id, vehicle.defaultIntervalMonths) {
+        mutableStateOf(vehicle.defaultIntervalMonths.toString())
+    }
+    var intervalKm by remember(vehicle.id, vehicle.defaultIntervalKm) {
+        mutableStateOf(vehicle.defaultIntervalKm.toString())
+    }
+    var roadtaxMillis by remember(vehicle.id, vehicle.roadtaxExpiryMillis) {
+        mutableStateOf(vehicle.roadtaxExpiryMillis)
+    }
+    var insuranceMillis by remember(vehicle.id, vehicle.insuranceExpiryMillis) {
+        mutableStateOf(vehicle.insuranceExpiryMillis)
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.95f)
+                .clip(RoundedCornerShape(20.dp))
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Info Servis & Dokumen",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "${vehicle.name} (${vehicle.plateNumber})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Tutup")
+                    }
+                }
+
+                if (!notificationBanner.isNullOrBlank()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            notificationBanner,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(10.dp)
                         )
                     }
                 }
@@ -308,7 +448,11 @@ fun VehicleFormDialog(
                     )
                 }
 
-                Text("Peringatan Dokumen (Notifikasi 2 Minggu Sebelum):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Peringatan Dokumen (Notifikasi 2 Minggu Sebelum):",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
 
                 DatePickerField(
                     label = "Tarikh Tamat Roadtax",
@@ -333,22 +477,16 @@ fun VehicleFormDialog(
                     }
                     Button(
                         onClick = {
-                            if (name.isBlank() || plate.isBlank()) return@Button
-                            val entity = VehicleEntity(
-                                id = editingVehicle?.id ?: 0L,
-                                name = name.trim(),
-                                plateNumber = plate.trim().uppercase(),
-                                vehicleType = type,
+                            val updated = vehicle.copy(
                                 currentOdometer = odometer.toIntOrNull() ?: 0,
                                 defaultIntervalMonths = (intervalMonths.toIntOrNull() ?: 6).coerceAtLeast(1),
                                 defaultIntervalKm = (intervalKm.toIntOrNull() ?: 10000).coerceAtLeast(500),
                                 roadtaxExpiryMillis = roadtaxMillis,
                                 insuranceExpiryMillis = insuranceMillis,
-                                roadtaxSnoozedUntilMillis = null,
-                                insuranceSnoozedUntilMillis = null,
-                                createdAt = editingVehicle?.createdAt ?: System.currentTimeMillis()
+                                roadtaxSnoozedUntilMillis = if (roadtaxMillis != vehicle.roadtaxExpiryMillis || clearNotifId != null) null else vehicle.roadtaxSnoozedUntilMillis,
+                                insuranceSnoozedUntilMillis = if (insuranceMillis != vehicle.insuranceExpiryMillis || clearNotifId != null) null else vehicle.insuranceSnoozedUntilMillis
                             )
-                            vm.saveVehicle(entity, clearNotifId = clearNotifId)
+                            vm.saveVehicle(updated, clearNotifId = clearNotifId)
                             onDismiss()
                         },
                         modifier = Modifier.weight(1f)
