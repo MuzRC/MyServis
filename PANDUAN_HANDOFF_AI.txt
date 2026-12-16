@@ -104,27 +104,19 @@ REKOD STATUS KERJA
   * Kemaskini DashboardScreen & RecordsScreen supaya terkunci mengikut kenderaan aktif.
 - Pembaikan Logik Borang Rekod Servis:
   * Betulkan kiraan mileage seterusnya (kekal kosong jika odometer belum diisi), selaraskan selang mengikut kategori, dan tambah suis "Jadualkan Peringatan Seterusnya".
-- Naik Taraf Dwibahasa Penuh (Default English) & UI Moden — Fasa 1:
-  * PrefsManager.kt: Tambah AppLanguage (EN lalai, MS pilihan) dengan simpanan pantas untuk UI & latar belakang.
-  * ui/i18n/AppStrings.kt (FAIL BAHARU): Kamus dwibahasa lengkap untuk semua skrin, dialog, mesej ViewModel, notifikasi, kemaskini APK, dan eksport PDF/CSV.
-  * Theme.kt, ServiceModels.kt, CommonComponents.kt, MainViewModel.kt: Palet & komponen UI moden, label dwibahasa, dan aliran bahasa aktif.
-- Naik Taraf Dwibahasa Penuh (Default English) & UI Moden — Fasa 2:
-  * MainActivity.kt: Pautkan appLanguage ke MyServisTheme, tukar semua label bar atas, tab bawah & banner notifikasi ke dwibahasa, serta kemaskan bar tab kenderaan atas dan NavigationBar.
-  * DashboardScreen.kt: Modenkan Hero Card, kad Info Servis & Dokumen berbingkai halus, kad KPI 3 lajur, graf 6 bulan, bar kemajuan moden tanpa titik hujung, dan pastikan semua butang bersebelahan sama tinggi & satu baris tanpa patah teks.
-  * VehiclesScreen.kt: Modenkan VehicleFormDialog (3 medan asas + grid kategori 2x2 dwibahasa) & VehicleServiceInfoDialog dengan bucu 22dp, border halus, dan butang sama tinggi.
-- Naik Taraf Dwibahasa Penuh (Default English) & UI Moden — Fasa 3:
-  * RecordsScreen.kt: Modenkan senarai kad rekod & ServiceRecordFormDialog dengan dwibahasa penuh (templat pantas, kategori, imbas resit AI, suis peringatan seterusnya, carian dwibahasa, dan butang sama tinggi).
-  * SettingsScreen.kt: Tambah kad suis bahasa (English / Bahasa Melayu) di bahagian paling atas, modenkan semua kad tetapan dengan border halus, susunan tema 3 lajur sama lebar, bar kemajuan muat turun moden, dan butang bersebelahan sama tinggi satu baris.
-  * OnboardingScreen.kt: Modenkan paparan kebenaran awal dengan kad berbingkai halus, lencana ikon, dan dwibahasa penuh.
-- Naik Taraf Dwibahasa Penuh (Default English) & UI Moden — Fasa 4 (Lengkap):
-  * ReminderNotificationHelper.kt: Saluran notifikasi, tajuk & isi peringatan servis/roadtax/insurans, serta butang tindakan ("Done / Sudah", "Snooze 3 Days / Tangguh 3 Hari") mengikut bahasa aktif.
-  * ReminderWorkersAndReceivers.kt: Mesej toast tangguh 3 hari mengikut bahasa aktif.
-  * ExportManager.kt: Laporan PDF (tajuk, metadata kenderaan, ringkasan, lajur jadual, label kategori & nama fail) serta eksport CSV (header, kategori & nama fail) mengikut bahasa aktif; ralat backup JSON turut dwibahasa.
-  * ApkDownloadService.kt: Saluran notifikasi, kemajuan muat turun, notifikasi selesai & mesej ralat muat turun APK mengikut bahasa aktif.
+- Naik Taraf Dwibahasa Penuh (Default English) & UI Moden (Fasa 1 - Fasa 4):
+  * Suis bahasa English (lalai) / Bahasa Melayu di Settings, kamus dwibahasa penuh (AppStrings.kt), antaramuka kad/butang moden sama tinggi, notifikasi peringatan, worker, updater & eksport PDF/CSV dwibahasa.
+- Ciri Baharu: Kalkulator, Timing Belt & Belting, Asingkan Harga Part & Kos Upah — Fasa 1:
+  * ServiceModels.kt: Tambah kategori TIMING_BELT (100,000 km / 24 bulan, dijejak dalam Component Health), tambah 9 sub-kategori belting (BeltSubCategory: Timing Belt, Timing Belt Kit, Fan/Serpentine Belt, Aircond Belt, Alternator Belt, Power Steering Belt, Tensioner & Idler Bearing, Water Pump & Oil Seal, CVT/V-Belt), tambah templat pantas Timing Belt, dan tambah medan partsCostRm & laborCostRm pada ServiceRecordEntity.
+  * AppDatabase.kt: Naik taraf pangkalan data ke versi 2 dengan MIGRATION_1_2 selamat supaya semua data kenderaan & rekod sedia ada kekal tanpa crash.
+  * GeminiApiClient.kt: Tambah sokongan kategori TIMING_BELT serta pengekstrakan automatik partsCostRm & laborCostRm daripada resit.
+  * AppStrings.kt: Tambah teks dwibahasa lengkap untuk Kalkulator, sub-kategori Belting, serta pecahan Harga Part vs Kos Upah.
+  * ExportManager.kt: Masukkan lajur Harga Part & Kos Upah dalam eksport CSV dan ringkasan/baris pecahan Part vs Upah dalam laporan PDF.
 
 [SEDANG DILAKSANAKAN]
-- Fasa 4 (Notifikasi, Worker, Eksport PDF/CSV & Updater Dwibahasa) telah dijana dalam pakej MyServis_Dwibahasa_Fasa4.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub bagi binaan APK penuh.
+- Ciri Baharu (Kalkulator, Timing Belt/Belting & Pecahan Part/Upah) Fasa 1 telah dijana dalam pakej MyServis_BeltCalc_Fasa1.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub.
 
 [DALAM PERANCANGAN]
-- Ujian menyeluruh APK dwibahasa penuh (English lalai & suis Bahasa Melayu) serta antaramuka moden di telefon (termasuk notifikasi peringatan & eksport PDF/CSV).
-- Penambahbaikan lanjutan atau ciri baharu mengikut maklum balas selepas ujian.
+- Ciri Baharu: Kalkulator, Timing Belt & Belting, Asingkan Harga Part & Kos Upah — Fasa 2:
+  * RecordsScreen.kt: Tambah dialog Kalkulator (+, -, x, /, =, Guna Jumlah) pada medan Harga Part & Kos Upah, pisahkan input Parts (RM) & Labor (RM) dengan jumlah automatik, tambah pemilih cip sub-kategori Belting bila kategori Timing Belt & Belting dipilih, dan paparkan pecahan Part/Upah pada kad rekod.
+  * DashboardScreen.kt: Tambah kad "Parts vs Labor Spend / Harga Part vs Kos Upah" pada paparan utama dengan jumlah & bar perbandingan peratusan (serta baki rekod lama jika ada).

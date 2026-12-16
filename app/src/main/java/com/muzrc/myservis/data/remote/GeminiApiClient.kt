@@ -22,6 +22,8 @@ data class ExtractedReceiptData(
     val category: String = "MINYAK_ENJIN",
     val serviceDate: String = "",
     val costRm: Double = 0.0,
+    val partsCostRm: Double = 0.0,
+    val laborCostRm: Double = 0.0,
     val odometerKm: Int = 0,
     val workshopName: String = "",
     val notes: String = "",
@@ -106,16 +108,21 @@ class GeminiApiClient {
                 Format JSON wajib:
                 {
                   "title": "Tajuk ringkas servis (contoh: Servis Minyak Enjin & Oil Filter)",
-                  "category": "Salah satu sahaja: MINYAK_ENJIN, GEARBOX, BATERI, TAYAR, BREK, SERVIS_MAJOR, PEMBAIKAN, LAIN_LAIN",
+                  "category": "Salah satu sahaja: MINYAK_ENJIN, GEARBOX, TIMING_BELT, BATERI, TAYAR, BREK, SERVIS_MAJOR, PEMBAIKAN, LAIN_LAIN",
                   "serviceDate": "Tarikh resit dalam format YYYY-MM-DD (kosong jika tiada)",
                   "costRm": 0.0,
+                  "partsCostRm": 0.0,
+                  "laborCostRm": 0.0,
                   "odometerKm": 0,
                   "workshopName": "Nama bengkel / pusat servis",
                   "notes": "Senarai ringkas alat ganti / kerja yang dilakukan",
                   "nextServiceDate": "Tarikh servis seterusnya YYYY-MM-DD jika tertera di resit (kosong jika tiada)",
                   "nextServiceOdometerKm": 0
                 }
-                Pastikan costRm ialah nombor (jumlah akhir dibayar dalam RM) dan odometerKm ialah integer.
+                Peraturan penting:
+                - costRm ialah jumlah keseluruhan akhir dibayar dalam RM (nombor).
+                - Jika resit memaparkan pecahan alat ganti dan upah/workmanship/labour, masukkan jumlah alat ganti dalam partsCostRm dan jumlah upah dalam laborCostRm. Jika tidak dinyatakan secara berasingan, letak 0.0.
+                - odometerKm dan nextServiceOdometerKm ialah integer.
             """.trimIndent()
 
             val payload = JsonObject().apply {

@@ -207,7 +207,23 @@ data class AppStrings(
     val pdfColCategory: String,
     val pdfColOdometer: String,
     val pdfColCost: String,
-    val pdfWorkshopPrefix: String
+    val pdfWorkshopPrefix: String,
+    // Calculator, Belting & Parts/Labor
+    val calculatorTitle: String,
+    val useTotalBtn: String,
+    val openCalculatorDesc: String,
+    val beltSubCategoriesTitle: String,
+    val beltSubCategoriesHint: String,
+    val partsCostRmLabel: String,
+    val laborCostRmLabel: String,
+    val totalCostAutoLabel: String,
+    val partsVsLaborTitle: String,
+    val partsLabel: String,
+    val laborLabel: String,
+    val unsplitLegacyLabel: String,
+    val partsLaborEmptyHint: String,
+    val pdfPartsShort: String,
+    val pdfLaborShort: String
 ) {
     val isMs: Boolean get() = language == AppLanguage.MS
     val dateLocale: Locale get() = if (isMs) Locale("ms", "MY") else Locale.ENGLISH
@@ -467,6 +483,23 @@ data class AppStrings(
         )
     }
 
+    fun partsLaborInline(partsRm: String, laborRm: String): String =
+        "$pdfPartsShort: $partsRm • $pdfLaborShort: $laborRm"
+
+    fun pdfPartsLaborSummary(partsTotal: Double, laborTotal: Double): String = if (isMs) {
+        String.format(
+            Locale.US,
+            "Pecahan Kos  —  Harga Part: RM %.2f  |  Kos Upah: RM %.2f",
+            partsTotal, laborTotal
+        )
+    } else {
+        String.format(
+            Locale.US,
+            "Cost Breakdown  —  Parts: RM %.2f  |  Labor: RM %.2f",
+            partsTotal, laborTotal
+        )
+    }
+
     companion object {
         val en = AppStrings(
             language = AppLanguage.EN,
@@ -649,14 +682,29 @@ data class AppStrings(
             updateDefaultVer = "latest",
             backupInvalidError = "Invalid backup file.",
             backupWrongAppError = "JSON file is not a valid MyServis backup.",
-            csvHeader = "Vehicle,Plate Number,Service Date,Title,Category,Odometer (km),Cost (RM),Workshop,Next Service Date,Next Odometer,Notes",
+            csvHeader = "Vehicle,Plate Number,Service Date,Title,Category,Odometer (km),Total Cost (RM),Parts Cost (RM),Labor Cost (RM),Workshop,Next Service Date,Next Odometer,Notes",
             pdfReportTitle = "VEHICLE SERVICE HISTORY REPORT",
             pdfColDate = "Date",
             pdfColServiceWorkshop = "Service & Workshop",
             pdfColCategory = "Category",
             pdfColOdometer = "Odometer",
             pdfColCost = "Cost (RM)",
-            pdfWorkshopPrefix = "Workshop"
+            pdfWorkshopPrefix = "Workshop",
+            calculatorTitle = "Calculator",
+            useTotalBtn = "Use Total",
+            openCalculatorDesc = "Open Calculator",
+            beltSubCategoriesTitle = "Belting Items Replaced",
+            beltSubCategoriesHint = "Tap items to add or remove from notes",
+            partsCostRmLabel = "Parts (RM)",
+            laborCostRmLabel = "Labor (RM)",
+            totalCostAutoLabel = "Total Cost",
+            partsVsLaborTitle = "Parts vs Labor Spend",
+            partsLabel = "Parts Cost",
+            laborLabel = "Labor Cost",
+            unsplitLegacyLabel = "Unsplit / Legacy",
+            partsLaborEmptyHint = "Enter Parts & Labor costs in service records to track the breakdown.",
+            pdfPartsShort = "Parts",
+            pdfLaborShort = "Labor"
         )
 
         val ms = AppStrings(
@@ -840,14 +888,29 @@ data class AppStrings(
             updateDefaultVer = "baharu",
             backupInvalidError = "Fail backup tidak sah.",
             backupWrongAppError = "Struktur fail JSON bukan daripada MyServis.",
-            csvHeader = "Kenderaan,No Plat,Tarikh Servis,Tajuk,Kategori,Odometer (km),Kos (RM),Bengkel,Servis Seterusnya,Odometer Seterusnya,Nota",
+            csvHeader = "Kenderaan,No Plat,Tarikh Servis,Tajuk,Kategori,Odometer (km),Jumlah Kos (RM),Harga Part (RM),Kos Upah (RM),Bengkel,Servis Seterusnya,Odometer Seterusnya,Nota",
             pdfReportTitle = "LAPORAN SEJARAH SERVIS KENDERAAN",
             pdfColDate = "Tarikh",
             pdfColServiceWorkshop = "Servis & Bengkel",
             pdfColCategory = "Kategori",
             pdfColOdometer = "Odometer",
             pdfColCost = "Kos (RM)",
-            pdfWorkshopPrefix = "Bengkel"
+            pdfWorkshopPrefix = "Bengkel",
+            calculatorTitle = "Kalkulator",
+            useTotalBtn = "Guna Jumlah",
+            openCalculatorDesc = "Buka Kalkulator",
+            beltSubCategoriesTitle = "Item Belting Ditukar",
+            beltSubCategoriesHint = "Ketik item untuk tambah atau buang pada nota",
+            partsCostRmLabel = "Harga Part (RM)",
+            laborCostRmLabel = "Kos Upah (RM)",
+            totalCostAutoLabel = "Jumlah Kos",
+            partsVsLaborTitle = "Harga Part vs Kos Upah",
+            partsLabel = "Harga Part",
+            laborLabel = "Kos Upah",
+            unsplitLegacyLabel = "Belum Dipecah",
+            partsLaborEmptyHint = "Isi Harga Part & Kos Upah dalam rekod servis untuk lihat pecahan di sini.",
+            pdfPartsShort = "Part",
+            pdfLaborShort = "Upah"
         )
     }
 }

@@ -81,6 +81,8 @@ object ExportManager {
                         ServiceCategory.fromNameOrLabel(r.category).localizedLabel(lang),
                         r.odometerKm.toString(),
                         String.format(Locale.US, "%.2f", r.costRm),
+                        String.format(Locale.US, "%.2f", r.partsCostRm),
+                        String.format(Locale.US, "%.2f", r.laborCostRm),
                         r.workshopName,
                         nextDate,
                         nextOdo,
@@ -139,6 +141,8 @@ object ExportManager {
 
             val sorted = records.sortedByDescending { it.serviceDateMillis }
             val totalCost = sorted.sumOf { it.costRm }
+            val totalParts = sorted.sumOf { it.partsCostRm }
+            val totalLabor = sorted.sumOf { it.laborCostRm }
             val minOdo = sorted.minOfOrNull { it.odometerKm } ?: vehicle.currentOdometer
             val maxOdo = maxOf(vehicle.currentOdometer, sorted.maxOfOrNull { it.odometerKm } ?: 0)
             val dist = (maxOdo - minOdo).coerceAtLeast(0)
@@ -166,6 +170,13 @@ object ExportManager {
                     s.pdfSummaryMeta(sorted.size, totalCost, costPerKm, dateFmt.format(Date())),
                     margin, y, subPaint
                 )
+                if (totalParts > 0.0 || totalLabor > 0.0) {
+                    y += 14f
+                    canvas.drawText(
+                        s.pdfPartsLaborSummary(totalParts, totalLabor),
+                        margin, y, subPaint
+                    )
+                }
                 y += 16f
                 canvas.drawRect(margin, y, pageWidth - margin, y + 20f, bgHeaderPaint)
                 canvas.drawText(s.pdfColDate, margin + 4f, y + 14f, headerPaint)
@@ -196,12 +207,20 @@ object ExportManager {
                 canvas.drawText("${r.odometerKm} km", margin + 370f, y, bodyPaint)
                 canvas.drawText(String.format(Locale.US, "%.2f", r.costRm), margin + 450f, y, bodyPaint)
                 y += 12f
+                val costSplit = if (r.partsCostRm > 0.0 || r.laborCostRm > 0.0) {
+                    String.format(
+                        Locale.US,
+                        "%s: RM %.2f | %s: RM %.2f",
+                        s.pdfPartsShort, r.partsCostRm, s.pdfLaborShort, r.laborCostRm
+                    )
+                } else null
                 val detail = listOfNotNull(
+                    costSplit,
                     r.workshopName.takeIf { it.isNotBlank() }?.let { "${s.pdfWorkshopPrefix}: $it" },
                     r.notes.takeIf { it.isNotBlank() }?.replace("\n", " ")?.take(70)
                 ).joinToString(" | ")
                 if (detail.isNotBlank()) {
-                    canvas.drawText(detail, margin + 70f, y, subPaint)
+                    canvas.drawText(detail.take(88), margin + 70f, y, subPaint)
                     y += 12f
                 }
                 canvas.drawLine(margin, y, pageWidth - margin, y, linePaint)

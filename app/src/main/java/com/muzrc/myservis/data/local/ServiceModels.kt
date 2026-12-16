@@ -1,5 +1,6 @@
 package com.muzrc.myservis.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -15,6 +16,7 @@ enum class ServiceCategory(
 ) {
     MINYAK_ENJIN("Minyak Enjin", "Engine Oil", 10000, 6, true),
     GEARBOX("Minyak Gearbox", "Gearbox Oil", 40000, 24, true),
+    TIMING_BELT("Timing Belt & Belting", "Timing Belt & Belts", 100000, 24, true),
     BATERI("Bateri", "Battery", 0, 20, true),
     TAYAR("Tayar", "Tires", 50000, 48, true),
     BREK("Pad Brek", "Brake Pads", 40000, 24, true),
@@ -33,6 +35,8 @@ enum class ServiceCategory(
                     it.label.equals(value.trim(), true) ||
                     it.labelEn.equals(value.trim(), true)
             } ?: when {
+                value.contains("timing", true) || value.contains("belt", true) || value.contains("belting", true) ||
+                    value.contains("serpentine", true) || value.contains("tensioner", true) -> TIMING_BELT
                 value.contains("minyak", true) && value.contains("gear", true) -> GEARBOX
                 value.contains("gearbox", true) || value.contains("transmission", true) -> GEARBOX
                 value.contains("atf", true) || value.contains("cvtf", true) -> GEARBOX
@@ -46,6 +50,24 @@ enum class ServiceCategory(
             }
         }
     }
+}
+
+enum class BeltSubCategory(
+    val labelMs: String,
+    val labelEn: String
+) {
+    TIMING_BELT("Timing Belt", "Timing Belt"),
+    TIMING_BELT_KIT("Set Timing Belt (Kit)", "Timing Belt Kit (Set)"),
+    FAN_BELT("Fan Belt / Serpentine Belt", "Fan / Serpentine Belt"),
+    AIRCOND_BELT("Belt Aircond (A/C)", "Aircond Belt (A/C)"),
+    ALTERNATOR_BELT("Belt Alternator", "Alternator Belt"),
+    POWER_STEERING_BELT("Belt Power Steering", "Power Steering Belt"),
+    TENSIONER_BEARING("Bearing Tensioner & Idler", "Tensioner & Idler Bearing"),
+    WATER_PUMP_SEAL("Water Pump & Oil Seal", "Water Pump & Oil Seal"),
+    CVT_V_BELT("Belt CVT / V-Belt (Skuter)", "CVT / V-Belt (Scooter)");
+
+    fun localizedLabel(lang: AppLanguage): String =
+        if (lang == AppLanguage.MS) labelMs else labelEn
 }
 
 data class ServiceTemplate(
@@ -77,6 +99,15 @@ object ServiceTemplates {
             category = ServiceCategory.MINYAK_ENJIN,
             defaultNotes = "Tukar minyak enjin, oil filter & pemeriksaan asas.",
             defaultNotesEn = "Engine oil change, oil filter replacement & basic inspection."
+        ),
+        ServiceTemplate(
+            name = "Timing Belt",
+            nameEn = "Timing Belt",
+            defaultTitle = "Tukar Timing Belt & Belting",
+            defaultTitleEn = "Timing Belt & Belting Replacement",
+            category = ServiceCategory.TIMING_BELT,
+            defaultNotes = "Timing Belt",
+            defaultNotesEn = "Timing Belt"
         ),
         ServiceTemplate(
             name = "Servis Major",
@@ -162,6 +193,8 @@ data class ServiceRecordEntity(
     val serviceDateMillis: Long,
     val odometerKm: Int,
     val costRm: Double,
+    @ColumnInfo(defaultValue = "0.0") val partsCostRm: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0") val laborCostRm: Double = 0.0,
     val workshopName: String = "",
     val notes: String = "",
     val receiptImagePath: String? = null,
