@@ -14,6 +14,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.muzrc.myservis.data.local.AppDatabase
+import com.muzrc.myservis.ui.i18n.AppStringsProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -136,10 +137,11 @@ class NotificationActionReceiver : BroadcastReceiver() {
                             }
                         }
                         ReminderNotificationHelper.cancelNotification(appCtx, notifId)
+                        val s = AppStringsProvider.forContext(appCtx)
                         withContext(Dispatchers.Main) {
                             Toast.makeText(
                                 appCtx,
-                                "Peringatan ditangguhkan 3 hari & rekod dikemas kini.",
+                                s.notifSnoozedToast,
                                 Toast.LENGTH_SHORT
                             ).show()
                         }

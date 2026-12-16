@@ -114,12 +114,17 @@ REKOD STATUS KERJA
   * VehiclesScreen.kt: Modenkan VehicleFormDialog (3 medan asas + grid kategori 2x2 dwibahasa) & VehicleServiceInfoDialog dengan bucu 22dp, border halus, dan butang sama tinggi.
 - Naik Taraf Dwibahasa Penuh (Default English) & UI Moden — Fasa 3:
   * RecordsScreen.kt: Modenkan senarai kad rekod & ServiceRecordFormDialog dengan dwibahasa penuh (templat pantas, kategori, imbas resit AI, suis peringatan seterusnya, carian dwibahasa, dan butang sama tinggi).
-  * SettingsScreen.kt: Tambah kad suis bahasa (English / Bahasa Melayu) di bahagian paling atas, modenkan semua kad tetapan dengan border halus, susunan tema 3 lajur sama lebar, bar kemajuan muat turun moden, dan butang bersebelahan (Export JSON / Import JSON, Backup / Restore, Permissions / Test Alerts) sama tinggi satu baris.
+  * SettingsScreen.kt: Tambah kad suis bahasa (English / Bahasa Melayu) di bahagian paling atas, modenkan semua kad tetapan dengan border halus, susunan tema 3 lajur sama lebar, bar kemajuan muat turun moden, dan butang bersebelahan sama tinggi satu baris.
   * OnboardingScreen.kt: Modenkan paparan kebenaran awal dengan kad berbingkai halus, lencana ikon, dan dwibahasa penuh.
+- Naik Taraf Dwibahasa Penuh (Default English) & UI Moden — Fasa 4 (Lengkap):
+  * ReminderNotificationHelper.kt: Saluran notifikasi, tajuk & isi peringatan servis/roadtax/insurans, serta butang tindakan ("Done / Sudah", "Snooze 3 Days / Tangguh 3 Hari") mengikut bahasa aktif.
+  * ReminderWorkersAndReceivers.kt: Mesej toast tangguh 3 hari mengikut bahasa aktif.
+  * ExportManager.kt: Laporan PDF (tajuk, metadata kenderaan, ringkasan, lajur jadual, label kategori & nama fail) serta eksport CSV (header, kategori & nama fail) mengikut bahasa aktif; ralat backup JSON turut dwibahasa.
+  * ApkDownloadService.kt: Saluran notifikasi, kemajuan muat turun, notifikasi selesai & mesej ralat muat turun APK mengikut bahasa aktif.
 
 [SEDANG DILAKSANAKAN]
-- Fasa 3 (Rekod, Tetapan & Onboarding — Dwibahasa & UI Moden) telah dijana dalam pakej MyServis_Dwibahasa_Fasa3.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub.
+- Fasa 4 (Notifikasi, Worker, Eksport PDF/CSV & Updater Dwibahasa) telah dijana dalam pakej MyServis_Dwibahasa_Fasa4.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub bagi binaan APK penuh.
 
 [DALAM PERANCANGAN]
-- Naik Taraf Dwibahasa Penuh & UI Moden — Fasa 4:
-  * ReminderNotificationHelper.kt, ReminderWorkersAndReceivers.kt, ExportManager.kt, dan ApkDownloadService.kt (notifikasi, toast tangguh, laporan PDF & CSV dwibahasa).
+- Ujian menyeluruh APK dwibahasa penuh (English lalai & suis Bahasa Melayu) serta antaramuka moden di telefon (termasuk notifikasi peringatan & eksport PDF/CSV).
+- Penambahbaikan lanjutan atau ciri baharu mengikut maklum balas selepas ujian.

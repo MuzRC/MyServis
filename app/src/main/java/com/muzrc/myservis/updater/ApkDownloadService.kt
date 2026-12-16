@@ -17,6 +17,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import com.muzrc.myservis.BuildConfig
+import com.muzrc.myservis.ui.i18n.AppStrings
+import com.muzrc.myservis.ui.i18n.AppStringsProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -54,12 +56,13 @@ class ApkDownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val url = intent?.getStringExtra(EXTRA_URL) ?: return START_NOT_STICKY
-        val versionName = intent.getStringExtra(EXTRA_VERSION) ?: "baharu"
+        val s = AppStringsProvider.forContext(this)
+        val versionName = intent.getStringExtra(EXTRA_VERSION) ?: s.updateDefaultVer
 
         createChannel(this)
         acquireWakeLock()
 
-        val initialNotif = buildProgressNotification("Memulakan muat turun v$versionName...", 0, true)
+        val initialNotif = buildProgressNotification(s, s.updateStarting(versionName), 0, true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIF_ID, initialNotif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
@@ -68,7 +71,7 @@ class ApkDownloadService : Service() {
 
         downloadJob?.cancel()
         downloadJob = serviceScope.launch {
-            downloadAndInstall(url, versionName)
+            downloadAndInstall(url, versionName, s)
             releaseWakeLock()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -77,21 +80,21 @@ class ApkDownloadService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun downloadAndInstall(url: String, versionName: String) {
+    private fun downloadAndInstall(url: String, versionName: String, s: AppStrings) {
         try {
             _state.value = DownloadState.Downloading(0, 0L, -1L)
             val request = Request.Builder().url(url).get().build()
 
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    val msg = "Gagal muat turun APK (HTTP ${response.code})"
+                    val msg = s.updateHttpFailed(response.code)
                     _state.value = DownloadState.Error(msg)
-                    postFinalNotification("Muat Turun Gagal", msg, null)
+                    postFinalNotification(s.updateFailedTitle, msg, null)
                     return
                 }
 
                 val body = response.body ?: run {
-                    _state.value = DownloadState.Error("Fail muat turun kosong.")
+                    _state.value = DownloadState.Error(s.updateEmptyBody)
                     return
                 }
 
@@ -123,11 +126,11 @@ class ApkDownloadService : Service() {
                                 lastNotifyTime = now
                                 _state.value = DownloadState.Downloading(progress, downloaded, totalBytes)
                                 val label = if (totalBytes > 0) {
-                                    "Muat turun MyServis v$versionName ($progress%)"
+                                    s.updateDownloadingPct(versionName, progress)
                                 } else {
-                                    "Muat turun MyServis v$versionName (${downloaded / 1024} KB)"
+                                    s.updateDownloadingKb(versionName, downloaded / 1024)
                                 }
-                                notifySafely(NOTIF_ID, buildProgressNotification(label, progress, totalBytes <= 0))
+                                notifySafely(NOTIF_ID, buildProgressNotification(s, label, progress, totalBytes <= 0))
                             }
                         }
                         output.flush()
@@ -137,29 +140,33 @@ class ApkDownloadService : Service() {
                 _state.value = DownloadState.Completed(apkFile.absolutePath)
                 val installIntent = createInstallIntent(this, apkFile)
                 postFinalNotification(
-                    "Muat Turun Selesai (v$versionName)",
-                    "Ketik untuk pasang jika tetingkap pemasangan tidak terbuka automatik.",
+                    s.updateCompletedTitle(versionName),
+                    s.updateCompletedBody,
                     installIntent
                 )
                 runCatching { startActivity(installIntent) }
             }
         } catch (e: Exception) {
-            val msg = e.localizedMessage ?: "Ralat rangkaian semasa muat turun."
+            val msg = e.localizedMessage ?: s.updateNetworkError
             _state.value = DownloadState.Error(msg)
-            postFinalNotification("Muat Turun Gagal", msg, null)
+            postFinalNotification(s.updateFailedTitle, msg, null)
         }
     }
 
-    private fun buildProgressNotification(text: String, progress: Int, indeterminate: Boolean) =
-        NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Kemas Kini MyServis")
-            .setContentText(text)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setProgress(100, progress, indeterminate)
-            .build()
+    private fun buildProgressNotification(
+        s: AppStrings,
+        text: String,
+        progress: Int,
+        indeterminate: Boolean
+    ) = NotificationCompat.Builder(this, CHANNEL_ID)
+        .setSmallIcon(android.R.drawable.stat_sys_download)
+        .setContentTitle(s.updateNotifTitle)
+        .setContentText(text)
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
+        .setPriority(NotificationCompat.PRIORITY_LOW)
+        .setProgress(100, progress, indeterminate)
+        .build()
 
     private fun postFinalNotification(title: String, text: String, installIntent: Intent?) {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -226,13 +233,14 @@ class ApkDownloadService : Service() {
         }
 
         fun createChannel(context: Context) {
+            val s = AppStringsProvider.forContext(context)
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val ch = NotificationChannel(
                 CHANNEL_ID,
-                "Kemas Kini Aplikasi",
+                s.updateChannelName,
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Status muat turun fail pemasangan APK MyServis."
+                description = s.updateChannelDesc
             }
             nm.createNotificationChannel(ch)
         }

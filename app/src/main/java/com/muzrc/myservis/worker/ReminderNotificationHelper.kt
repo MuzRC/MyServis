@@ -13,9 +13,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.muzrc.myservis.MainActivity
 import com.muzrc.myservis.data.local.AppDatabase
+import com.muzrc.myservis.ui.i18n.AppStrings
+import com.muzrc.myservis.ui.i18n.AppStringsProvider
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 object ReminderNotificationHelper {
@@ -38,16 +39,15 @@ object ReminderNotificationHelper {
     private const val LEAD_DAYS = 14L
     private const val MILEAGE_LEAD_KM = 500
 
-    private val dateFmt = SimpleDateFormat("dd/MM/yyyy", Locale("ms", "MY"))
-
     fun createChannel(context: Context) {
+        val s = AppStringsProvider.forContext(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Peringatan Servis & Dokumen",
+            s.notifChannelRemindersName,
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Notifikasi 2 minggu sebelum servis, lewat tempoh, roadtax & insurans."
+            description = s.notifChannelRemindersDesc
             enableVibration(true)
         }
         manager.createNotificationChannel(channel)
@@ -75,6 +75,8 @@ object ReminderNotificationHelper {
             }
         }
 
+        val s = AppStringsProvider.forContext(context)
+        val dateFmt = SimpleDateFormat("dd/MM/yyyy", s.dateLocale)
         val dao = AppDatabase.getInstance(context).dao()
         val vehicles = dao.getAllVehicles().associateBy { it.id }
         val activeRecords = dao.getActiveReminderRecords()
@@ -98,32 +100,21 @@ object ReminderNotificationHelper {
 
             if (dateDue || kmDue) {
                 val isOverdue = (daysLeft != null && daysLeft < 0) || (kmLeft != null && kmLeft <= 0)
-                val title = if (isOverdue) {
-                    "SERVIS LEWAT: ${vehicle.name} (${vehicle.plateNumber})"
-                } else {
-                    "Peringatan Servis: ${vehicle.name} (${vehicle.plateNumber})"
-                }
+                val title = s.notifServiceTitle(isOverdue, vehicle.name, vehicle.plateNumber)
 
                 val parts = mutableListOf<String>()
-                if (daysLeft != null) {
+                if (daysLeft != null && record.nextServiceDateMillis != null) {
                     val dateStr = dateFmt.format(Date(record.nextServiceDateMillis))
-                    when {
-                        daysLeft < 0 -> parts.add("Lewat ${-daysLeft} hari ($dateStr)")
-                        daysLeft == 0L -> parts.add("Tarikh servis HARI INI ($dateStr)")
-                        else -> parts.add("Baki $daysLeft hari ($dateStr)")
-                    }
+                    parts.add(s.notifServiceDatePart(daysLeft, dateStr))
                 }
-                if (kmLeft != null) {
-                    if (kmLeft <= 0) {
-                        parts.add("Melebihi sasaran ${-kmLeft} km (Sasaran ${record.nextServiceOdometerKm} km)")
-                    } else {
-                        parts.add("Baki $kmLeft km (Sasaran ${record.nextServiceOdometerKm} km)")
-                    }
+                if (kmLeft != null && record.nextServiceOdometerKm != null) {
+                    parts.add(s.notifServiceKmPart(kmLeft, record.nextServiceOdometerKm))
                 }
                 val body = "${record.title} • ${parts.joinToString(" | ")}"
 
                 postPersistentNotification(
                     context = context,
+                    strings = s,
                     notifId = notifId,
                     title = title,
                     body = body,
@@ -143,18 +134,11 @@ object ReminderNotificationHelper {
                 val daysLeft = daysBetween(now, exp)
                 if (!snoozed && daysLeft <= LEAD_DAYS) {
                     val isOverdue = daysLeft < 0
-                    val title = if (isOverdue) {
-                        "ROADTAX TAMAT: ${vehicle.name} (${vehicle.plateNumber})"
-                    } else {
-                        "Roadtax Hampir Tamat: ${vehicle.name}"
-                    }
-                    val detail = when {
-                        daysLeft < 0 -> "Roadtax tamat ${-daysLeft} hari lepas (${dateFmt.format(Date(exp))})."
-                        daysLeft == 0L -> "Roadtax tamat HARI INI (${dateFmt.format(Date(exp))})."
-                        else -> "Roadtax tamat dalam $daysLeft hari (${dateFmt.format(Date(exp))})."
-                    }
+                    val title = s.notifDocTitle(true, isOverdue, vehicle.name, vehicle.plateNumber)
+                    val detail = s.notifDocBody(true, daysLeft, dateFmt.format(Date(exp)))
                     postPersistentNotification(
                         context = context,
+                        strings = s,
                         notifId = notifId,
                         title = title,
                         body = detail,
@@ -172,18 +156,11 @@ object ReminderNotificationHelper {
                 val daysLeft = daysBetween(now, exp)
                 if (!snoozed && daysLeft <= LEAD_DAYS) {
                     val isOverdue = daysLeft < 0
-                    val title = if (isOverdue) {
-                        "INSURANS TAMAT: ${vehicle.name} (${vehicle.plateNumber})"
-                    } else {
-                        "Insurans Hampir Tamat: ${vehicle.name}"
-                    }
-                    val detail = when {
-                        daysLeft < 0 -> "Insurans tamat ${-daysLeft} hari lepas (${dateFmt.format(Date(exp))})."
-                        daysLeft == 0L -> "Insurans tamat HARI INI (${dateFmt.format(Date(exp))})."
-                        else -> "Insurans tamat dalam $daysLeft hari (${dateFmt.format(Date(exp))})."
-                    }
+                    val title = s.notifDocTitle(false, isOverdue, vehicle.name, vehicle.plateNumber)
+                    val detail = s.notifDocBody(false, daysLeft, dateFmt.format(Date(exp)))
                     postPersistentNotification(
                         context = context,
+                        strings = s,
                         notifId = notifId,
                         title = title,
                         body = detail,
@@ -199,6 +176,7 @@ object ReminderNotificationHelper {
 
     private fun postPersistentNotification(
         context: Context,
+        strings: AppStrings,
         notifId: Int,
         title: String,
         body: String,
@@ -216,7 +194,7 @@ object ReminderNotificationHelper {
             return
         }
 
-        // Butang "Sudah" -> buka skrin next servis / kemaskini dokumen (notifikasi kekal sehingga Simpan)
+        // Butang "Done / Sudah" -> buka skrin next servis / kemaskini dokumen (notifikasi kekal sehingga Simpan)
         val doneIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_FROM_NOTIFICATION, true)
@@ -232,7 +210,7 @@ object ReminderNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Butang "Tangguh 3 Hari"
+        // Butang "Snooze 3 Days / Tangguh 3 Hari"
         val snoozeIntent = Intent(context, NotificationActionReceiver::class.java).apply {
             action = ACTION_SNOOZE
             putExtra(EXTRA_TYPE, type)
@@ -270,13 +248,13 @@ object ReminderNotificationHelper {
             .setOnlyAlertOnce(true)
             .setContentIntent(donePi)
             .setDeleteIntent(deletePi)
-            .addAction(0, "Sudah", donePi)
-            .addAction(0, "Tangguh 3 Hari", snoozePi)
+            .addAction(0, strings.done, donePi)
+            .addAction(0, strings.snooze3Days, snoozePi)
 
         if (isOverdue) {
             builder.setColor(0xFFDC2626.toInt())
         } else {
-            builder.setColor(0xFF0F4C81.toInt())
+            builder.setColor(0xFF0E4D92.toInt())
         }
 
         NotificationManagerCompat.from(context).notify(notifId, builder.build())
