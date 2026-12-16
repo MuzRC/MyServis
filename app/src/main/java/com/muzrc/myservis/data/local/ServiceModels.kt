@@ -4,29 +4,37 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.muzrc.myservis.data.prefs.AppLanguage
 
 enum class ServiceCategory(
     val label: String,
+    val labelEn: String,
     val defaultKmInterval: Int,
     val defaultMonthInterval: Int,
     val trackHealth: Boolean
 ) {
-    MINYAK_ENJIN("Minyak Enjin", 10000, 6, true),
-    GEARBOX("Minyak Gearbox", 40000, 24, true),
-    BATERI("Bateri", 0, 20, true),
-    TAYAR("Tayar", 50000, 48, true),
-    BREK("Pad Brek", 40000, 24, true),
-    SERVIS_MAJOR("Servis Major", 40000, 24, false),
-    PEMBAIKAN("Pembaikan", 0, 0, false),
-    LAIN_LAIN("Lain-lain", 0, 0, false);
+    MINYAK_ENJIN("Minyak Enjin", "Engine Oil", 10000, 6, true),
+    GEARBOX("Minyak Gearbox", "Gearbox Oil", 40000, 24, true),
+    BATERI("Bateri", "Battery", 0, 20, true),
+    TAYAR("Tayar", "Tires", 50000, 48, true),
+    BREK("Pad Brek", "Brake Pads", 40000, 24, true),
+    SERVIS_MAJOR("Servis Major", "Major Service", 40000, 24, false),
+    PEMBAIKAN("Pembaikan", "Repair", 0, 0, false),
+    LAIN_LAIN("Lain-lain", "Others", 0, 0, false);
+
+    fun localizedLabel(lang: AppLanguage): String =
+        if (lang == AppLanguage.MS) label else labelEn
 
     companion object {
         fun fromNameOrLabel(value: String?): ServiceCategory {
             if (value.isNullOrBlank()) return MINYAK_ENJIN
             return entries.firstOrNull {
-                it.name.equals(value.trim(), true) || it.label.equals(value.trim(), true)
+                it.name.equals(value.trim(), true) ||
+                    it.label.equals(value.trim(), true) ||
+                    it.labelEn.equals(value.trim(), true)
             } ?: when {
                 value.contains("minyak", true) && value.contains("gear", true) -> GEARBOX
+                value.contains("gearbox", true) || value.contains("transmission", true) -> GEARBOX
                 value.contains("atf", true) || value.contains("cvtf", true) -> GEARBOX
                 value.contains("bateri", true) || value.contains("battery", true) -> BATERI
                 value.contains("tayar", true) || value.contains("tyre", true) || value.contains("tire", true) -> TAYAR
@@ -42,19 +50,79 @@ enum class ServiceCategory(
 
 data class ServiceTemplate(
     val name: String,
+    val nameEn: String,
     val defaultTitle: String,
+    val defaultTitleEn: String,
     val category: ServiceCategory,
-    val defaultNotes: String
-)
+    val defaultNotes: String,
+    val defaultNotesEn: String
+) {
+    fun localizedName(lang: AppLanguage): String =
+        if (lang == AppLanguage.MS) name else nameEn
+
+    fun localizedTitle(lang: AppLanguage): String =
+        if (lang == AppLanguage.MS) defaultTitle else defaultTitleEn
+
+    fun localizedNotes(lang: AppLanguage): String =
+        if (lang == AppLanguage.MS) defaultNotes else defaultNotesEn
+}
 
 object ServiceTemplates {
     val list = listOf(
-        ServiceTemplate("Servis Minor", "Servis Minor (Minyak Enjin & Oil Filter)", ServiceCategory.MINYAK_ENJIN, "Tukar minyak enjin, oil filter & pemeriksaan asas."),
-        ServiceTemplate("Servis Major", "Servis Major Berkala", ServiceCategory.SERVIS_MAJOR, "Minyak enjin, spark plug, air filter, minyak brek & pemeriksaan penuh."),
-        ServiceTemplate("Minyak Gearbox", "Tukar Minyak Gearbox (ATF/CVTF)", ServiceCategory.GEARBOX, "Tukar minyak transmisi & gasket/filter jika perlu."),
-        ServiceTemplate("Tukar Bateri", "Tukar Bateri Kenderaan", ServiceCategory.BATERI, "Tukar bateri baharu & simpan resit untuk waranti."),
-        ServiceTemplate("Tukar Tayar", "Tukar Tayar & Alignment/Balancing", ServiceCategory.TAYAR, "Tukar tayar baharu, balancing & wheel alignment."),
-        ServiceTemplate("Pad Brek", "Tukar Pad Brek", ServiceCategory.BREK, "Tukar pad brek depan/belakang & periksa disc rotor.")
+        ServiceTemplate(
+            name = "Servis Minor",
+            nameEn = "Minor Service",
+            defaultTitle = "Servis Minor (Minyak Enjin & Oil Filter)",
+            defaultTitleEn = "Minor Service (Engine Oil & Filter)",
+            category = ServiceCategory.MINYAK_ENJIN,
+            defaultNotes = "Tukar minyak enjin, oil filter & pemeriksaan asas.",
+            defaultNotesEn = "Engine oil change, oil filter replacement & basic inspection."
+        ),
+        ServiceTemplate(
+            name = "Servis Major",
+            nameEn = "Major Service",
+            defaultTitle = "Servis Major Berkala",
+            defaultTitleEn = "Scheduled Major Service",
+            category = ServiceCategory.SERVIS_MAJOR,
+            defaultNotes = "Minyak enjin, spark plug, air filter, minyak brek & pemeriksaan penuh.",
+            defaultNotesEn = "Engine oil, spark plugs, air filter, brake fluid & full inspection."
+        ),
+        ServiceTemplate(
+            name = "Minyak Gearbox",
+            nameEn = "Gearbox Oil",
+            defaultTitle = "Tukar Minyak Gearbox (ATF/CVTF)",
+            defaultTitleEn = "Gearbox Oil Change (ATF/CVTF)",
+            category = ServiceCategory.GEARBOX,
+            defaultNotes = "Tukar minyak transmisi & gasket/filter jika perlu.",
+            defaultNotesEn = "Transmission fluid replacement & gasket/filter check."
+        ),
+        ServiceTemplate(
+            name = "Tukar Bateri",
+            nameEn = "Battery",
+            defaultTitle = "Tukar Bateri Kenderaan",
+            defaultTitleEn = "Battery Replacement",
+            category = ServiceCategory.BATERI,
+            defaultNotes = "Tukar bateri baharu & simpan resit untuk waranti.",
+            defaultNotesEn = "New vehicle battery replacement & keep receipt for warranty."
+        ),
+        ServiceTemplate(
+            name = "Tukar Tayar",
+            nameEn = "Tires",
+            defaultTitle = "Tukar Tayar & Alignment/Balancing",
+            defaultTitleEn = "Tire Replacement & Alignment/Balancing",
+            category = ServiceCategory.TAYAR,
+            defaultNotes = "Tukar tayar baharu, balancing & wheel alignment.",
+            defaultNotesEn = "New tire replacement, wheel balancing & alignment."
+        ),
+        ServiceTemplate(
+            name = "Pad Brek",
+            nameEn = "Brake Pads",
+            defaultTitle = "Tukar Pad Brek",
+            defaultTitleEn = "Brake Pads Replacement",
+            category = ServiceCategory.BREK,
+            defaultNotes = "Tukar pad brek depan/belakang & periksa disc rotor.",
+            defaultNotesEn = "Front/rear brake pad replacement & disc rotor inspection."
+        )
     )
 }
 

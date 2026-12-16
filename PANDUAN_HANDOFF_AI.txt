@@ -55,6 +55,8 @@ Arahan ini dilarang dipadam.
 │           │               │   │   └── CommonComponents.kt
 │           │               │   ├── dashboard
 │           │               │   │   └── DashboardScreen.kt
+│           │               │   ├── i18n
+│           │               │   │   └── AppStrings.kt
 │           │               │   ├── onboarding
 │           │               │   │   └── OnboardingScreen.kt
 │           │               │   ├── records
@@ -88,7 +90,7 @@ Arahan ini dilarang dipadam.
 ├── push.sh
 └── settings.gradle.kts
 
-31 directories, 40 files
+32 directories, 41 files
 
 ================================================================================
 REKOD STATUS KERJA
@@ -96,23 +98,27 @@ REKOD STATUS KERJA
 
 [SUDAH DILAKSANAKAN]
 - Kemaskini PANDUAN_HANDOFF_AI.txt dengan struktur projek tetap, 7 arahan tetap, dan rekod status kerja.
-- Rombakan UI Pilihan B (Fasa 1):
-  * VehiclesScreen.kt: Ringkaskan VehicleFormDialog kepada 3 input asas sahaja (Nama / Model Kenderaan, Nombor Plat, Kategori Kenderaan) dengan susunan grid 2x2 supaya pilihan "4x4" tidak terhimpit menegak.
-  * VehiclesScreen.kt: Tambah dialog baharu VehicleServiceInfoDialog khusus untuk kemaskini Odometer, Selang Servis (Bulan & km), Tarikh Tamat Roadtax, dan Tarikh Tamat Insurans.
-  * MainViewModel.kt: Kemaskini saveVehicle() untuk auto-pilih kenderaan baharu sebaik disimpan, dan kemaskini deleteVehicle() untuk memilih kenderaan lain yang masih ada jika kenderaan aktif dipadam.
-- Rombakan UI Pilihan B (Fasa 2):
-  * MainActivity.kt: Ubah navigasi kepada bar tab kenderaan di bahagian atas ([ Kenderaan 1 ] [ Kenderaan 2 ] [ + Tambah ]) dan 3 tab bawah (Utama, Rekod, Tetapan). Pautkan notifikasi Roadtax & Insurans terus ke VehicleServiceInfoDialog.
-  * DashboardScreen.kt: Jadikan paparan utama kenderaan aktif lengkap dengan kad Info Servis & Dokumen (Odometer, Selang Servis, Roadtax, Insurans), butang Kemaskini Info & Dokumen, butang Edit Info Asas, butang Padam Kenderaan, dan Eksport Laporan PDF.
-  * RecordsScreen.kt: Selaraskan senarai rekod, ringkasan kos, tapisan tahun, dan butang tambah rekod (+) supaya terus terkunci mengikut kenderaan aktif pada tab atas.
-- Pembaikan Logik Borang Rekod Servis (Fasa 3):
-  * RecordsScreen.kt: Betulkan kiraan Anggaran Mileage Seterusnya supaya kekal kosong jika Odometer belum diisi (tidak lagi kira 0 + 10000).
-  * RecordsScreen.kt: Selaraskan kiraan tarikh & mileage servis seterusnya mengikut selang sebenar setiap kategori (Minyak Enjin ikut selang lalai kenderaan; Gearbox/Brek/Servis Major 24 bln / 40,000 km; Tayar 48 bln / 50,000 km; Bateri 20 bln tanpa mileage; Pembaikan & Lain-lain tanpa jadual lalai).
-  * RecordsScreen.kt: Tambah suis "Jadualkan Peringatan Seterusnya" supaya bahagian tarikh/mileage seterusnya boleh ditutup atau dibuka mengikut keperluan, dan sembunyikan kotak mileage bagi kategori yang tidak menggunakan kiraan km (seperti Bateri).
-  * RecordsScreen.kt: Sembunyikan label "0 km" pada kad rekod jika odometer tidak diisi.
+- Rombakan UI Pilihan B (Fasa 1 & Fasa 2):
+  * Ringkaskan borang Tambah Kenderaan kepada 3 input asas (grid 2x2) & tambah VehicleServiceInfoDialog.
+  * Bar tab kenderaan di bahagian atas ([ Kenderaan ] [ + Tambah ]) dengan 3 tab bawah (Utama, Rekod, Tetapan).
+  * Kemaskini DashboardScreen & RecordsScreen supaya terkunci mengikut kenderaan aktif.
+- Pembaikan Logik Borang Rekod Servis:
+  * Betulkan kiraan mileage seterusnya (kekal kosong jika odometer belum diisi), selaraskan selang mengikut kategori, dan tambah suis "Jadualkan Peringatan Seterusnya".
+- Naik Taraf Dwibahasa Penuh (Default English) & UI Moden — Fasa 1:
+  * PrefsManager.kt: Tambah AppLanguage (EN lalai, MS pilihan) dengan simpanan pantas untuk UI & latar belakang.
+  * ui/i18n/AppStrings.kt (FAIL BAHARU): Kamus dwibahasa lengkap untuk semua skrin, dialog, mesej ViewModel, notifikasi, kemaskini APK, dan eksport PDF/CSV.
+  * Theme.kt: Palet warna, bentuk moden (ModernShapes), tipografi diperkemas (ModernTypography), serta CompositionLocal untuk bahasa aktif.
+  * ServiceModels.kt: Sokongan label kategori & templat dwibahasa (localizedLabel / localizedName / localizedTitle / localizedNotes).
+  * CommonComponents.kt: Tambah komponen moden (ModernCard, ModernPrimaryButton, ModernOutlinedButton, SectionHeader) untuk butang sebaris sama tinggi & kemas, serta DatePickerField/FormatUtils dwibahasa.
+  * MainViewModel.kt: Dedahkan appLanguage, tambah setAppLanguage(), dan tukar semua mesej, analitik graf 6 bulan serta status kesihatan komponen kepada dwibahasa.
 
 [SEDANG DILAKSANAKAN]
-- Pembaikan logik borang rekod servis telah dijana dalam pakej MyServis_FixRekod.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub.
+- Fasa 1 (Enjin Dwibahasa & Tema Moden) telah dijana dalam pakej MyServis_Dwibahasa_Fasa1.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub.
 
 [DALAM PERANCANGAN]
-- Ujian semula APK selepas pembaikan logik borang rekod servis pada telefon.
-- Penambahbaikan lanjutan UI/UX atau ciri baharu mengikut maklum balas selepas ujian APK.
+- Naik Taraf Dwibahasa Penuh & UI Moden — Fasa 2:
+  * MainActivity.kt, DashboardScreen.kt, dan VehiclesScreen.kt (sambung appLanguage ke tema, modenkan kad/butang sebaris sama tinggi tanpa patah baris, dwibahasa penuh).
+- Naik Taraf Dwibahasa Penuh & UI Moden — Fasa 3:
+  * RecordsScreen.kt, SettingsScreen.kt (pasang suis English / Bahasa Melayu di bahagian atas), dan OnboardingScreen.kt.
+- Naik Taraf Dwibahasa Penuh & UI Moden — Fasa 4:
+  * ReminderNotificationHelper.kt, ReminderWorkersAndReceivers.kt, ExportManager.kt, dan ApkDownloadService.kt (notifikasi, toast tangguh, laporan PDF & CSV dwibahasa).

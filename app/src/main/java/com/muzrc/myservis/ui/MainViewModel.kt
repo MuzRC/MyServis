@@ -11,11 +11,14 @@ import com.muzrc.myservis.data.local.ReceiptStorage
 import com.muzrc.myservis.data.local.ServiceCategory
 import com.muzrc.myservis.data.local.ServiceRecordEntity
 import com.muzrc.myservis.data.local.VehicleEntity
+import com.muzrc.myservis.data.prefs.AppLanguage
 import com.muzrc.myservis.data.prefs.PrefsManager
 import com.muzrc.myservis.data.prefs.ThemeMode
 import com.muzrc.myservis.data.remote.ExtractedReceiptData
 import com.muzrc.myservis.data.remote.GeminiApiClient
 import com.muzrc.myservis.data.remote.GeminiModelInfo
+import com.muzrc.myservis.ui.i18n.AppStrings
+import com.muzrc.myservis.ui.i18n.AppStringsProvider
 import com.muzrc.myservis.updater.ApkDownloadService
 import com.muzrc.myservis.updater.GitHubUpdater
 import com.muzrc.myservis.updater.UpdateInfo
@@ -34,7 +37,6 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 data class ComponentHealth(
@@ -72,6 +74,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val themeMode: StateFlow<ThemeMode> = prefs.themeMode
+    val appLanguage: StateFlow<AppLanguage> = prefs.appLanguage
+
+    private fun strings(): AppStrings = AppStringsProvider.forLanguage(prefs.currentLanguage)
 
     private val _onboardingDone = MutableStateFlow(prefs.onboardingCompleted)
     val onboardingDone: StateFlow<Boolean> = _onboardingDone.asStateFlow()
@@ -128,6 +133,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         prefs.setThemeMode(mode)
     }
 
+    fun setAppLanguage(language: AppLanguage) {
+        prefs.setAppLanguage(language)
+        viewModelScope.launch {
+            ReminderNotificationHelper.evaluateAndNotify(appCtx)
+        }
+    }
+
     fun selectVehicle(vehicleId: Long) {
         prefs.selectedVehicleId = vehicleId
         _selectedVehicleId.value = vehicleId
@@ -162,7 +174,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             ReminderNotificationHelper.evaluateAndNotify(appCtx)
             maybeAutoSyncDrive()
-            _messages.emit("Maklumat kenderaan disimpan.")
+            _messages.emit(strings().msgVehicleSaved)
         }
     }
 
@@ -182,7 +194,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 selectVehicle(remaining.firstOrNull()?.id ?: -1L)
             }
             maybeAutoSyncDrive()
-            _messages.emit("${vehicle.name} telah dipadam.")
+            _messages.emit(strings().msgVehicleDeleted(vehicle.name))
         }
     }
 
@@ -191,7 +203,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             dao.updateOdometer(vehicleId, newOdometer)
             ReminderNotificationHelper.evaluateAndNotify(appCtx)
             maybeAutoSyncDrive()
-            _messages.emit("Odometer dikemas kini ke $newOdometer km.")
+            _messages.emit(strings().msgOdoUpdated(newOdometer))
         }
     }
 
@@ -229,7 +241,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             ReminderNotificationHelper.evaluateAndNotify(appCtx)
             maybeAutoSyncDrive()
-            _messages.emit("Rekod servis berjaya disimpan.")
+            _messages.emit(strings().msgRecordSaved)
         }
     }
 
@@ -242,7 +254,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ReminderNotificationHelper.serviceNotifId(record.id)
             )
             maybeAutoSyncDrive()
-            _messages.emit("Rekod servis dipadam.")
+            _messages.emit(strings().msgRecordDeleted)
         }
     }
 
@@ -262,9 +274,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         ?: list.first()
                     selectGeminiModel(preferred.id)
                 }
-                _messages.emit("API Key sah! ${list.size} model tersedia dimuat turun.")
+                _messages.emit(strings().msgApiKeyValid(list.size))
             }.onFailure { err ->
-                _messages.emit(err.message ?: "API Key tidak sah.")
+                _messages.emit(err.message ?: strings().msgApiKeyInvalid)
             }
         }
     }
@@ -290,14 +302,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val model = prefs.selectedGeminiModel
             if (apiKey.isBlank() || model.isBlank()) {
                 _isScanningAi.value = false
-                _messages.emit("Gambar resit disimpan. Sila tetapkan API Key & Model Gemini di Tetapan untuk imbasan automatik.")
+                _messages.emit(strings().msgReceiptSavedNoAi)
                 return@launch
             }
 
             val bytesRes = ReceiptStorage.readCompressedBytes(appCtx, uri)
             if (bytesRes.isFailure) {
                 _isScanningAi.value = false
-                _messages.emit("Gagal membaca gambar resit.")
+                _messages.emit(strings().msgReceiptReadError)
                 return@launch
             }
 
@@ -310,9 +322,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             extractRes.onSuccess { data ->
                 onExtracted(data)
-                _messages.emit("Resit berjaya diekstrak oleh AI ($model).")
+                _messages.emit(strings().msgReceiptExtracted(model))
             }.onFailure { err ->
-                _messages.emit(err.message ?: "Gagal mengekstrak resit.")
+                _messages.emit(err.message ?: strings().msgReceiptExtractFailed)
             }
         }
     }
@@ -322,10 +334,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ReceiptStorage.saveCompressedReceipt(appCtx, uri)
                 .onSuccess { file ->
                     onSaved(file.absolutePath)
-                    _messages.emit("Gambar resit dimampat & dilampirkan.")
+                    _messages.emit(strings().msgReceiptAttached)
                 }
                 .onFailure {
-                    _messages.emit("Gagal menyimpan gambar resit.")
+                    _messages.emit(strings().msgReceiptSaveFailed)
                 }
         }
     }
@@ -345,7 +357,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         driveManager.signOut {
             _driveAccountEmail.value = null
             setDriveAutoSync(false)
-            viewModelScope.launch { _messages.emit("Akaun Google Drive dinyahsambung.") }
+            viewModelScope.launch { _messages.emit(strings().msgDriveDisconnected) }
         }
     }
 
@@ -359,9 +371,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             res.onSuccess { ts ->
                 prefs.lastDriveSyncMillis = ts
                 _lastDriveSyncMillis.value = ts
-                _messages.emit("Backup berjaya di-sync ke Google Drive (appDataFolder).")
+                _messages.emit(strings().msgDriveBackupSuccess)
             }.onFailure { err ->
-                _messages.emit(err.message ?: "Gagal sync ke Google Drive.")
+                _messages.emit(err.message ?: strings().msgDriveBackupFailed)
             }
         }
     }
@@ -374,10 +386,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 dao.replaceAllData(payload.vehicles, payload.records)
                 ReminderNotificationHelper.evaluateAndNotify(appCtx)
                 _isSyncingDrive.value = false
-                _messages.emit("Dipulihkan: ${payload.vehicles.size} kenderaan & ${payload.records.size} rekod.")
+                _messages.emit(strings().msgDriveRestored(payload.vehicles.size, payload.records.size))
             }.onFailure { err ->
                 _isSyncingDrive.value = false
-                _messages.emit(err.message ?: "Gagal memulihkan dari Google Drive.")
+                _messages.emit(err.message ?: strings().msgDriveRestoreFailed)
             }
         }
     }
@@ -400,7 +412,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val recs = dao.getAllRecords().filter { it.vehicleId == vehicle.id }
             ExportManager.exportVehiclePdfReport(appCtx, vehicle, recs)
                 .onSuccess { onReady(it) }
-                .onFailure { _messages.emit("Gagal menjana PDF: ${it.message}") }
+                .onFailure { _messages.emit(strings().msgPdfFailed(it.message)) }
         }
     }
 
@@ -410,7 +422,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val r = dao.getAllRecords()
             ExportManager.exportJsonFile(appCtx, v, r)
                 .onSuccess { onReady(it) }
-                .onFailure { _messages.emit("Gagal eksport JSON.") }
+                .onFailure { _messages.emit(strings().msgJsonExportFailed) }
         }
     }
 
@@ -420,7 +432,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val r = dao.getAllRecords()
             ExportManager.exportCsvFile(appCtx, v, r)
                 .onSuccess { onReady(it) }
-                .onFailure { _messages.emit("Gagal eksport CSV.") }
+                .onFailure { _messages.emit(strings().msgCsvExportFailed) }
         }
     }
 
@@ -432,17 +444,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }.getOrNull()
             }
             if (text.isNullOrBlank()) {
-                _messages.emit("Gagal membaca fail JSON.")
+                _messages.emit(strings().msgJsonReadFailed)
                 return@launch
             }
             ExportManager.fromBackupJson(text)
                 .onSuccess { payload ->
                     dao.replaceAllData(payload.vehicles, payload.records)
                     ReminderNotificationHelper.evaluateAndNotify(appCtx)
-                    _messages.emit("Import berjaya: ${payload.vehicles.size} kenderaan & ${payload.records.size} rekod.")
+                    _messages.emit(strings().msgImportSuccess(payload.vehicles.size, payload.records.size))
                 }
                 .onFailure { err ->
-                    _messages.emit(err.message ?: "Fail JSON tidak sah.")
+                    _messages.emit(err.message ?: strings().msgJsonInvalid)
                 }
         }
     }
@@ -456,10 +468,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             res.onSuccess { info ->
                 _updateInfo.value = info
                 if (!info.isUpdateAvailable) {
-                    _messages.emit("MyServis sudah berada pada versi terkini (v${info.versionName}).")
+                    _messages.emit(strings().msgUpToDate(info.versionName))
                 }
             }.onFailure { err ->
-                _messages.emit("Gagal semak kemas kini: ${err.message}")
+                _messages.emit(strings().msgUpdateCheckFailed(err.message))
             }
         }
     }
@@ -471,12 +483,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun testReminderNow() {
         viewModelScope.launch {
             ReminderNotificationHelper.evaluateAndNotify(appCtx)
-            _messages.emit("Semakan peringatan servis dijalankan.")
+            _messages.emit(strings().msgReminderChecked)
         }
     }
 
     // --- Pengiraan Analitik & Health Bar ---
-    fun computeComponentHealth(vehicle: VehicleEntity, vehicleRecords: List<ServiceRecordEntity>): List<ComponentHealth> {
+    fun computeComponentHealth(
+        vehicle: VehicleEntity,
+        vehicleRecords: List<ServiceRecordEntity>,
+        lang: AppLanguage = prefs.currentLanguage
+    ): List<ComponentHealth> {
+        val s = AppStringsProvider.forLanguage(lang)
         val now = System.currentTimeMillis()
         return ServiceCategory.entries.filter { it.trackHealth }.map { cat ->
             val latest = vehicleRecords
@@ -484,9 +501,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 .maxByOrNull { it.serviceDateMillis }
 
             if (latest == null) {
-                ComponentHealth(cat, 0f, "Tiada rekod", null, null)
+                ComponentHealth(cat, 0f, s.noRecordShort, null, null)
             } else {
-                val kmRemainFrac = if (cat.defaultKmInterval > 0) {
+                val kmRemainFrac = if (cat.defaultKmInterval > 0 && latest.odometerKm > 0 && vehicle.currentOdometer > 0) {
                     val usedKm = (vehicle.currentOdometer - latest.odometerKm).coerceAtLeast(0)
                     (1f - usedKm.toFloat() / cat.defaultKmInterval.toFloat()).coerceIn(0f, 1f)
                 } else 1f
@@ -499,24 +516,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                 val frac = minOf(kmRemainFrac, monthRemainFrac)
                 val status = buildString {
-                    if (cat.defaultKmInterval > 0) {
+                    if (cat.defaultKmInterval > 0 && latest.odometerKm > 0 && vehicle.currentOdometer > 0) {
                         val remKm = (latest.odometerKm + cat.defaultKmInterval) - vehicle.currentOdometer
-                        append(if (remKm > 0) "Baki $remKm km" else "Tukar segera (${-remKm} km lewat)")
+                        append(s.healthKmStatus(remKm))
                     }
                     if (cat.defaultMonthInterval > 0) {
                         val elapsedMonths = TimeUnit.MILLISECONDS.toDays((now - latest.serviceDateMillis).coerceAtLeast(0)) / 30
                         val remMonths = cat.defaultMonthInterval - elapsedMonths
                         if (isNotEmpty()) append(" • ")
-                        append(if (remMonths > 0) "~$remMonths bln lagi" else "Tamat tempoh")
+                        append(s.healthMonthStatus(remMonths))
                     }
                 }
-                ComponentHealth(cat, frac, status, latest.serviceDateMillis, latest.odometerKm)
+                ComponentHealth(cat, frac, status.ifBlank { s.noRecordShort }, latest.serviceDateMillis, latest.odometerKm)
             }
         }
     }
 
-    fun computeLast6MonthsSpend(records: List<ServiceRecordEntity>): List<MonthlySpend> {
-        val fmt = SimpleDateFormat("MMM", Locale("ms", "MY"))
+    fun computeLast6MonthsSpend(
+        records: List<ServiceRecordEntity>,
+        lang: AppLanguage = prefs.currentLanguage
+    ): List<MonthlySpend> {
+        val fmt = SimpleDateFormat("MMM", AppStringsProvider.forLanguage(lang).dateLocale)
         val cal = Calendar.getInstance()
         val result = mutableListOf<MonthlySpend>()
         for (i in 5 downTo 0) {
