@@ -104,10 +104,15 @@ REKOD STATUS KERJA
   * MainActivity.kt: Ubah navigasi kepada bar tab kenderaan di bahagian atas ([ Kenderaan 1 ] [ Kenderaan 2 ] [ + Tambah ]) dan 3 tab bawah (Utama, Rekod, Tetapan). Pautkan notifikasi Roadtax & Insurans terus ke VehicleServiceInfoDialog.
   * DashboardScreen.kt: Jadikan paparan utama kenderaan aktif lengkap dengan kad Info Servis & Dokumen (Odometer, Selang Servis, Roadtax, Insurans), butang Kemaskini Info & Dokumen, butang Edit Info Asas, butang Padam Kenderaan, dan Eksport Laporan PDF.
   * RecordsScreen.kt: Selaraskan senarai rekod, ringkasan kos, tapisan tahun, dan butang tambah rekod (+) supaya terus terkunci mengikut kenderaan aktif pada tab atas.
+- Pembaikan Logik Borang Rekod Servis (Fasa 3):
+  * RecordsScreen.kt: Betulkan kiraan Anggaran Mileage Seterusnya supaya kekal kosong jika Odometer belum diisi (tidak lagi kira 0 + 10000).
+  * RecordsScreen.kt: Selaraskan kiraan tarikh & mileage servis seterusnya mengikut selang sebenar setiap kategori (Minyak Enjin ikut selang lalai kenderaan; Gearbox/Brek/Servis Major 24 bln / 40,000 km; Tayar 48 bln / 50,000 km; Bateri 20 bln tanpa mileage; Pembaikan & Lain-lain tanpa jadual lalai).
+  * RecordsScreen.kt: Tambah suis "Jadualkan Peringatan Seterusnya" supaya bahagian tarikh/mileage seterusnya boleh ditutup atau dibuka mengikut keperluan, dan sembunyikan kotak mileage bagi kategori yang tidak menggunakan kiraan km (seperti Bateri).
+  * RecordsScreen.kt: Sembunyikan label "0 km" pada kad rekod jika odometer tidak diisi.
 
 [SEDANG DILAKSANAKAN]
-- Fasa 2 telah dijana dalam pakej MyServis_Fasa2.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub bagi binaan APK baharu.
+- Pembaikan logik borang rekod servis telah dijana dalam pakej MyServis_FixRekod.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub.
 
 [DALAM PERANCANGAN]
-- Ujian APK hasil rombakan Pilihan B (Fasa 1 & Fasa 2) pada telefon.
+- Ujian semula APK selepas pembaikan logik borang rekod servis pada telefon.
 - Penambahbaikan lanjutan UI/UX atau ciri baharu mengikut maklum balas selepas ujian APK.
