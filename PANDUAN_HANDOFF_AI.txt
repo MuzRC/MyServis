@@ -1,0 +1,73 @@
+.
+├── .github
+│   └── workflows
+│       └── build-apk.yml
+├── .gitignore
+├── Panduan_Handoff_AI.txt
+├── README.md
+├── app
+│   ├── build.gradle.kts
+│   ├── proguard-rules.pro
+│   └── src
+│       └── main
+│           ├── AndroidManifest.xml
+│           ├── java
+│           │   └── com
+│           │       └── muzrc
+│           │           └── myservis
+│           │               ├── MainActivity.kt
+│           │               ├── MyServisApp.kt
+│           │               ├── data
+│           │               │   ├── cloud
+│           │               │   │   └── GoogleDriveSyncManager.kt
+│           │               │   ├── export
+│           │               │   │   └── ExportManager.kt
+│           │               │   ├── local
+│           │               │   │   ├── AppDatabase.kt
+│           │               │   │   ├── MyServisDao.kt
+│           │               │   │   ├── ReceiptStorage.kt
+│           │               │   │   └── ServiceModels.kt
+│           │               │   ├── prefs
+│           │               │   │   └── PrefsManager.kt
+│           │               │   └── remote
+│           │               │       └── GeminiApiClient.kt
+│           │               ├── ui
+│           │               │   ├── MainViewModel.kt
+│           │               │   ├── components
+│           │               │   │   └── CommonComponents.kt
+│           │               │   ├── dashboard
+│           │               │   │   └── DashboardScreen.kt
+│           │               │   ├── onboarding
+│           │               │   │   └── OnboardingScreen.kt
+│           │               │   ├── records
+│           │               │   │   └── RecordsScreen.kt
+│           │               │   ├── settings
+│           │               │   │   └── SettingsScreen.kt
+│           │               │   ├── theme
+│           │               │   │   └── Theme.kt
+│           │               │   └── vehicles
+│           │               │       └── VehiclesScreen.kt
+│           │               ├── updater
+│           │               │   ├── ApkDownloadService.kt
+│           │               │   └── GitHubUpdater.kt
+│           │               └── worker
+│           │                   ├── ReminderNotificationHelper.kt
+│           │                   └── ReminderWorkersAndReceivers.kt
+│           └── res
+│               ├── drawable
+│               │   ├── ic_launcher_background.xml
+│               │   └── ic_launcher_foreground.xml
+│               ├── mipmap-anydpi-v26
+│               │   ├── ic_launcher.xml
+│               │   └── ic_launcher_round.xml
+│               ├── values
+│               │   ├── strings.xml
+│               │   └── themes.xml
+│               └── xml
+│                   └── file_paths.xml
+├── build.gradle.kts
+├── gradle.properties
+├── push.sh
+└── settings.gradle.kts
+
+31 directories, 40 files
