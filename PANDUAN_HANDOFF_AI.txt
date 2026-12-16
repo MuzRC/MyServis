@@ -100,12 +100,14 @@ REKOD STATUS KERJA
   * VehiclesScreen.kt: Ringkaskan VehicleFormDialog kepada 3 input asas sahaja (Nama / Model Kenderaan, Nombor Plat, Kategori Kenderaan) dengan susunan grid 2x2 supaya pilihan "4x4" tidak terhimpit menegak.
   * VehiclesScreen.kt: Tambah dialog baharu VehicleServiceInfoDialog khusus untuk kemaskini Odometer, Selang Servis (Bulan & km), Tarikh Tamat Roadtax, dan Tarikh Tamat Insurans.
   * MainViewModel.kt: Kemaskini saveVehicle() untuk auto-pilih kenderaan baharu sebaik disimpan, dan kemaskini deleteVehicle() untuk memilih kenderaan lain yang masih ada jika kenderaan aktif dipadam.
+- Rombakan UI Pilihan B (Fasa 2):
+  * MainActivity.kt: Ubah navigasi kepada bar tab kenderaan di bahagian atas ([ Kenderaan 1 ] [ Kenderaan 2 ] [ + Tambah ]) dan 3 tab bawah (Utama, Rekod, Tetapan). Pautkan notifikasi Roadtax & Insurans terus ke VehicleServiceInfoDialog.
+  * DashboardScreen.kt: Jadikan paparan utama kenderaan aktif lengkap dengan kad Info Servis & Dokumen (Odometer, Selang Servis, Roadtax, Insurans), butang Kemaskini Info & Dokumen, butang Edit Info Asas, butang Padam Kenderaan, dan Eksport Laporan PDF.
+  * RecordsScreen.kt: Selaraskan senarai rekod, ringkasan kos, tapisan tahun, dan butang tambah rekod (+) supaya terus terkunci mengikut kenderaan aktif pada tab atas.
 
 [SEDANG DILAKSANAKAN]
-- Fasa 1 telah dijana dalam pakej MyServis_Fasa1.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub.
+- Fasa 2 telah dijana dalam pakej MyServis_Fasa2.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub bagi binaan APK baharu.
 
 [DALAM PERANCANGAN]
-- Rombakan UI Pilihan B (Fasa 2):
-  * MainActivity.kt: Ubah navigasi kepada bar tab kenderaan di bahagian atas ([ Kenderaan 1 ] [ Kenderaan 2 ] [ + ]) dan 3 tab bawah (Utama, Rekod, Tetapan). Pautkan notifikasi Roadtax & Insurans terus ke VehicleServiceInfoDialog.
-  * DashboardScreen.kt: Jadikan paparan utama kenderaan aktif dengan info servis lengkap, butang Edit Info Kenderaan (3 medan asas), butang Info Servis & Dokumen (Odo, Selang, Roadtax, Insurans), butang Padam Kenderaan, dan Eksport Laporan PDF.
-  * RecordsScreen.kt: Selaraskan paparan dan tambah rekod servis supaya terus terkunci mengikut kenderaan aktif yang dipilih pada tab atas.
+- Ujian APK hasil rombakan Pilihan B (Fasa 1 & Fasa 2) pada telefon.
+- Penambahbaikan lanjutan UI/UX atau ciri baharu mengikut maklum balas selepas ujian APK.

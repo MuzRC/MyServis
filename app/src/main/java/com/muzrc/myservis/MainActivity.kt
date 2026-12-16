@@ -5,20 +5,35 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -29,9 +44,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.muzrc.myservis.data.local.ServiceRecordEntity
 import com.muzrc.myservis.data.local.VehicleEntity
 import com.muzrc.myservis.ui.MainViewModel
@@ -43,7 +61,7 @@ import com.muzrc.myservis.ui.records.ServiceRecordFormDialog
 import com.muzrc.myservis.ui.settings.SettingsScreen
 import com.muzrc.myservis.ui.theme.MyServisTheme
 import com.muzrc.myservis.ui.vehicles.VehicleFormDialog
-import com.muzrc.myservis.ui.vehicles.VehiclesScreen
+import com.muzrc.myservis.ui.vehicles.VehicleServiceInfoDialog
 import com.muzrc.myservis.worker.ReminderNotificationHelper
 
 private data class NavTab(val title: String, val icon: ImageVector)
@@ -103,15 +121,25 @@ private fun MyServisMainShell(vm: MainViewModel) {
         listOf(
             NavTab("Utama", Icons.Rounded.Dashboard),
             NavTab("Rekod", Icons.Rounded.History),
-            NavTab("Kenderaan", Icons.Rounded.DirectionsCar),
             NavTab("Tetapan", Icons.Rounded.Settings)
         )
     }
 
     var currentTab by remember { mutableIntStateOf(0) }
     val vehicles by vm.vehicles.collectAsState()
+    val selectedVehicleId by vm.selectedVehicleId.collectAsState()
     val pendingNotif by vm.pendingNotifAction.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val activeVehicle = remember(vehicles, selectedVehicleId) {
+        vehicles.firstOrNull { it.id == selectedVehicleId } ?: vehicles.firstOrNull()
+    }
+
+    LaunchedEffect(activeVehicle?.id, selectedVehicleId) {
+        if (activeVehicle != null && activeVehicle.id != selectedVehicleId) {
+            vm.selectVehicle(activeVehicle.id)
+        }
+    }
 
     // State borang Rekod Servis
     var showRecordForm by remember { mutableStateOf(false) }
@@ -121,11 +149,15 @@ private fun MyServisMainShell(vm: MainViewModel) {
     var recordFormNotifId by remember { mutableStateOf<Int?>(null) }
     var recordFormSourceId by remember { mutableStateOf<Long?>(null) }
 
-    // State borang Kenderaan
+    // State borang Kenderaan (3 medan asas)
     var showVehicleForm by remember { mutableStateOf(false) }
     var editingVehicle by remember { mutableStateOf<VehicleEntity?>(null) }
-    var vehicleFormBanner by remember { mutableStateOf<String?>(null) }
-    var vehicleFormNotifId by remember { mutableStateOf<Int?>(null) }
+
+    // State borang Info Servis & Dokumen (Odometer, Selang, Roadtax, Insurans)
+    var showServiceInfoForm by remember { mutableStateOf(false) }
+    var serviceInfoVehicle by remember { mutableStateOf<VehicleEntity?>(null) }
+    var serviceInfoBanner by remember { mutableStateOf<String?>(null) }
+    var serviceInfoNotifId by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(Unit) {
         vm.messages.collect { msg ->
@@ -140,6 +172,7 @@ private fun MyServisMainShell(vm: MainViewModel) {
 
         when (action.type) {
             ReminderNotificationHelper.TYPE_SERVICE -> {
+                currentTab = 0
                 editingRecord = null
                 recordFormVehicleId = action.vehicleId
                 recordFormBanner = "Menyelesaikan peringatan servis — notifikasi kekal sehingga anda tekan Simpan."
@@ -151,10 +184,11 @@ private fun MyServisMainShell(vm: MainViewModel) {
                 val targetVehicle = vehicles.firstOrNull { it.id == action.vehicleId }
                 if (targetVehicle != null) {
                     val label = if (action.type == ReminderNotificationHelper.TYPE_ROADTAX) "Roadtax" else "Insurans"
-                    editingVehicle = targetVehicle
-                    vehicleFormBanner = "Kemas kini tarikh tamat $label baharu — notifikasi kekal sehingga anda tekan Simpan."
-                    vehicleFormNotifId = action.notifId
-                    showVehicleForm = true
+                    currentTab = 0
+                    serviceInfoVehicle = targetVehicle
+                    serviceInfoBanner = "Kemas kini tarikh tamat $label baharu — notifikasi kekal sehingga anda tekan Simpan."
+                    serviceInfoNotifId = action.notifId
+                    showServiceInfoForm = true
                 }
             }
         }
@@ -162,19 +196,31 @@ private fun MyServisMainShell(vm: MainViewModel) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        when (currentTab) {
-                            0 -> "MyServis"
-                            1 -> "Rekod Servis"
-                            2 -> "Kenderaan Saya"
-                            else -> "Tetapan"
-                        },
-                        fontWeight = FontWeight.Bold
+            Column {
+                TopAppBar(
+                    title = {
+                        Text(
+                            when (currentTab) {
+                                0 -> "MyServis"
+                                1 -> "Rekod Servis"
+                                else -> "Tetapan"
+                            },
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                )
+                if ((currentTab == 0 || currentTab == 1) && vehicles.isNotEmpty()) {
+                    VehicleTopTabBar(
+                        vehicles = vehicles,
+                        activeVehicleId = activeVehicle?.id,
+                        onSelectVehicle = { vm.selectVehicle(it) },
+                        onAddVehicle = {
+                            editingVehicle = null
+                            showVehicleForm = true
+                        }
                     )
                 }
-            )
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
@@ -202,16 +248,27 @@ private fun MyServisMainShell(vm: MainViewModel) {
                         recordFormSourceId = null
                         showRecordForm = true
                     },
-                    onGoToVehicles = {
-                        currentTab = 2
+                    onAddVehicle = {
                         editingVehicle = null
-                        vehicleFormBanner = null
-                        vehicleFormNotifId = null
                         showVehicleForm = true
+                    },
+                    onEditVehicleBasic = { v ->
+                        editingVehicle = v
+                        showVehicleForm = true
+                    },
+                    onEditVehicleServiceInfo = { v ->
+                        serviceInfoVehicle = v
+                        serviceInfoBanner = null
+                        serviceInfoNotifId = null
+                        showServiceInfoForm = true
                     }
                 )
                 1 -> RecordsScreen(
                     vm = vm,
+                    onAddVehicle = {
+                        editingVehicle = null
+                        showVehicleForm = true
+                    },
                     onOpenNewRecord = { vId ->
                         editingRecord = null
                         recordFormVehicleId = vId
@@ -229,15 +286,6 @@ private fun MyServisMainShell(vm: MainViewModel) {
                         showRecordForm = true
                     }
                 )
-                2 -> VehiclesScreen(
-                    vm = vm,
-                    onEditVehicle = { v ->
-                        editingVehicle = v
-                        vehicleFormBanner = null
-                        vehicleFormNotifId = null
-                        showVehicleForm = true
-                    }
-                )
                 else -> SettingsScreen(vm = vm)
             }
         }
@@ -248,7 +296,7 @@ private fun MyServisMainShell(vm: MainViewModel) {
             vm = vm,
             vehicles = vehicles,
             editingRecord = editingRecord,
-            initialVehicleId = recordFormVehicleId,
+            initialVehicleId = recordFormVehicleId ?: activeVehicle?.id,
             notificationBanner = recordFormBanner,
             clearNotifId = recordFormNotifId,
             completedSourceRecordId = recordFormSourceId,
@@ -266,14 +314,138 @@ private fun MyServisMainShell(vm: MainViewModel) {
         VehicleFormDialog(
             vm = vm,
             editingVehicle = editingVehicle,
-            notificationBanner = vehicleFormBanner,
-            clearNotifId = vehicleFormNotifId,
+            onDismiss = { showVehicleForm = false }
+        )
+    }
+
+    val currentInfoTarget = serviceInfoVehicle?.let { target ->
+        vehicles.firstOrNull { it.id == target.id } ?: target
+    }
+    if (showServiceInfoForm && currentInfoTarget != null) {
+        VehicleServiceInfoDialog(
+            vm = vm,
+            vehicle = currentInfoTarget,
+            notificationBanner = serviceInfoBanner,
+            clearNotifId = serviceInfoNotifId,
             onDismiss = {
-                showVehicleForm = false
-                if (vehicleFormNotifId != null) {
+                showServiceInfoForm = false
+                if (serviceInfoNotifId != null) {
                     vm.setPendingNotificationAction(null)
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun VehicleTopTabBar(
+    vehicles: List<VehicleEntity>,
+    activeVehicleId: Long?,
+    onSelectVehicle: (Long) -> Unit,
+    onAddVehicle: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            vehicles.forEach { v ->
+                val isSelected = v.id == activeVehicleId
+                Surface(
+                    onClick = { onSelectVehicle(v.id) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    },
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        }
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DirectionsCar,
+                            contentDescription = null,
+                            tint = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Column {
+                            Text(
+                                text = v.name,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = v.plateNumber,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            Surface(
+                onClick = onAddVehicle,
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "Tambah Kenderaan",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Tambah",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         )
     }
 }

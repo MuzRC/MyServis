@@ -2,7 +2,6 @@ package com.muzrc.myservis.ui.dashboard
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,15 +18,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +50,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -69,8 +70,11 @@ import java.util.Calendar
 fun DashboardScreen(
     vm: MainViewModel,
     onAddRecordForVehicle: (Long) -> Unit,
-    onGoToVehicles: () -> Unit
+    onAddVehicle: () -> Unit,
+    onEditVehicleBasic: (VehicleEntity) -> Unit,
+    onEditVehicleServiceInfo: (VehicleEntity) -> Unit
 ) {
+    val context = LocalContext.current
     val vehicles by vm.vehicles.collectAsState()
     val allRecords by vm.allRecords.collectAsState()
     val selectedId by vm.selectedVehicleId.collectAsState()
@@ -80,6 +84,7 @@ fun DashboardScreen(
     }
 
     var showOdoDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     if (activeVehicle == null) {
         Box(
@@ -109,11 +114,11 @@ fun DashboardScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Tambah kenderaan pertama anda untuk mula merekod kos servis, anggaran mileage & peringatan automatik.",
+                        "Masukkan nama model, nombor plat dan kategori kenderaan pertama anda untuk mula merekod servis.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Button(onClick = onGoToVehicles, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = onAddVehicle, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Rounded.Add, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
                         Text("Tambah Kenderaan")
@@ -174,24 +179,6 @@ fun DashboardScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Pemilih Kenderaan (Multi-vehicle)
-        if (vehicles.size > 1) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                vehicles.forEach { v ->
-                    FilterChip(
-                        selected = v.id == activeVehicle.id,
-                        onClick = { vm.selectVehicle(v.id) },
-                        label = { Text("${v.name} (${v.plateNumber})") }
-                    )
-                }
-            }
-        }
-
         // KAD MUKA UTAMA (Hero Card)
         val daysLeft = nextReminderRecord?.nextServiceDateMillis?.let { FormatUtils.daysUntil(it) }
         val kmLeft = nextReminderRecord?.nextServiceOdometerKm?.let { it - activeVehicle.currentOdometer }
@@ -218,7 +205,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             activeVehicle.name,
                             style = MaterialTheme.typography.headlineSmall,
@@ -320,12 +307,56 @@ fun DashboardScreen(
                         Text("Tambah Servis")
                     }
                     OutlinedButton(
-                        onClick = { showOdoDialog = true },
+                        onClick = { onEditVehicleServiceInfo(activeVehicle) },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Kemas Kini Odo", color = Color.White)
+                        Text("Info & Dokumen", color = Color.White)
                     }
                 }
+            }
+        }
+
+        // INFO SERVIS & DOKUMEN KENDERAAN
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Info Servis & Dokumen",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    TextButton(onClick = { onEditVehicleServiceInfo(activeVehicle) }) {
+                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.size(4.dp))
+                        Text("Kemaskini")
+                    }
+                }
+
+                InfoDetailRow(
+                    label = "Odometer Semasa",
+                    value = FormatUtils.formatKm(activeVehicle.currentOdometer)
+                )
+                InfoDetailRow(
+                    label = "Selang Servis Lalai",
+                    value = "${activeVehicle.defaultIntervalMonths} bulan / ${FormatUtils.formatKm(activeVehicle.defaultIntervalKm)}"
+                )
+                InfoDetailRow(
+                    label = "Tamat Roadtax",
+                    value = formatExpiryLabel(activeVehicle.roadtaxExpiryMillis),
+                    valueColor = expiryStatusColor(activeVehicle.roadtaxExpiryMillis)
+                )
+                InfoDetailRow(
+                    label = "Tamat Insurans",
+                    value = formatExpiryLabel(activeVehicle.insuranceExpiryMillis),
+                    valueColor = expiryStatusColor(activeVehicle.insuranceExpiryMillis)
+                )
             }
         }
 
@@ -418,10 +449,72 @@ fun DashboardScreen(
                 }
             }
         }
+
+        // URUS KENDERAAN & EKSPORT PDF
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Urus Kenderaan & Laporan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "Jumlah Rekod Servis: ${vehicleRecords.size} rekod (${FormatUtils.formatRm(totalCost)})",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                OutlinedButton(
+                    onClick = {
+                        vm.exportVehiclePdf(activeVehicle) { pdfFile ->
+                            FormatUtils.shareFile(
+                                context,
+                                pdfFile,
+                                "application/pdf",
+                                "Kongsi Laporan Servis PDF (${activeVehicle.plateNumber})"
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text("Eksport Laporan Sejarah Servis (PDF)")
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { onEditVehicleBasic(activeVehicle) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.size(4.dp))
+                        Text("Edit Info Asas")
+                    }
+                    OutlinedButton(
+                        onClick = { showDeleteDialog = true },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Delete,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.size(4.dp))
+                        Text("Padam", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
     }
 
     if (showOdoDialog) {
-        var odoInput by remember(activeVehicle.currentOdometer) {
+        var odoInput by remember(activeVehicle.id, activeVehicle.currentOdometer) {
             mutableStateOf(activeVehicle.currentOdometer.toString())
         }
         AlertDialog(
@@ -452,6 +545,63 @@ fun DashboardScreen(
                 TextButton(onClick = { showOdoDialog = false }) { Text("Batal") }
             }
         )
+    }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Padam Kenderaan?") },
+            text = { Text("Semua rekod servis untuk '${activeVehicle.name} (${activeVehicle.plateNumber})' juga akan dipadam secara kekal.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.deleteVehicle(activeVehicle)
+                    showDeleteDialog = false
+                }) {
+                    Text("Padam", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) { Text("Batal") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun InfoDetailRow(
+    label: String,
+    value: String,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = valueColor)
+    }
+}
+
+private fun formatExpiryLabel(millis: Long?): String {
+    if (millis == null) return "Belum ditetapkan"
+    val d = FormatUtils.daysUntil(millis)
+    val dateStr = FormatUtils.formatDate(millis)
+    return when {
+        d < 0 -> "$dateStr (Tamat ${-d} hari lepas)"
+        d <= 30 -> "$dateStr ($d hari lagi)"
+        else -> dateStr
+    }
+}
+
+@Composable
+private fun expiryStatusColor(millis: Long?): Color {
+    if (millis == null) return MaterialTheme.colorScheme.onSurfaceVariant
+    val d = FormatUtils.daysUntil(millis)
+    return when {
+        d < 0 -> DangerRed
+        d <= 30 -> WarnAmber
+        else -> MaterialTheme.colorScheme.onSurface
     }
 }
 

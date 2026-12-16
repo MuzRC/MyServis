@@ -3,7 +3,6 @@ package com.muzrc.myservis.ui.records
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +26,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.ReceiptLong
@@ -53,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,28 +85,82 @@ import java.util.Calendar
 @Composable
 fun RecordsScreen(
     vm: MainViewModel,
+    onAddVehicle: () -> Unit,
     onOpenNewRecord: (Long?) -> Unit,
     onEditRecord: (ServiceRecordEntity) -> Unit
 ) {
     val vehicles by vm.vehicles.collectAsState()
     val records by vm.allRecords.collectAsState()
-    val vehicleMap = remember(vehicles) { vehicles.associateBy { it.id } }
+    val selectedVehicleId by vm.selectedVehicleId.collectAsState()
+
+    val activeVehicle = remember(vehicles, selectedVehicleId) {
+        vehicles.firstOrNull { it.id == selectedVehicleId } ?: vehicles.firstOrNull()
+    }
 
     var searchQuery by remember { mutableStateOf("") }
-    var filterVehicleId by remember { mutableStateOf<Long?>(null) }
     var filterYear by remember { mutableStateOf<Int?>(null) }
     var previewImagePath by remember { mutableStateOf<String?>(null) }
     var deleteCandidate by remember { mutableStateOf<ServiceRecordEntity?>(null) }
 
-    val availableYears = remember(records) {
-        records.map {
+    LaunchedEffect(activeVehicle?.id) {
+        filterYear = null
+    }
+
+    if (activeVehicle == null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.DirectionsCar,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(56.dp)
+                    )
+                    Text(
+                        "Belum Ada Kenderaan",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Tambah kenderaan dahulu untuk mula menyimpan rekod servis dan gambar resit.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(onClick = onAddVehicle, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Rounded.Add, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text("Tambah Kenderaan")
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    val vehicleRecords = remember(records, activeVehicle.id) {
+        records.filter { it.vehicleId == activeVehicle.id }
+    }
+
+    val availableYears = remember(vehicleRecords) {
+        vehicleRecords.map {
             Calendar.getInstance().apply { timeInMillis = it.serviceDateMillis }.get(Calendar.YEAR)
         }.distinct().sortedDescending()
     }
 
-    val filtered = remember(records, searchQuery, filterVehicleId, filterYear) {
-        records.filter { r ->
-            val matchVehicle = filterVehicleId == null || r.vehicleId == filterVehicleId
+    val filtered = remember(vehicleRecords, searchQuery, filterYear) {
+        vehicleRecords.filter { r ->
             val matchYear = filterYear == null || Calendar.getInstance()
                 .apply { timeInMillis = r.serviceDateMillis }.get(Calendar.YEAR) == filterYear
             val q = searchQuery.trim()
@@ -114,16 +169,16 @@ fun RecordsScreen(
                 r.workshopName.contains(q, true) ||
                 r.notes.contains(q, true) ||
                 ServiceCategory.fromNameOrLabel(r.category).label.contains(q, true)
-            matchVehicle && matchYear && matchQuery
+            matchYear && matchQuery
         }
     }
 
+    val filteredTotal = remember(filtered) { filtered.sumOf { it.costRm } }
+
     Scaffold(
         floatingActionButton = {
-            if (vehicles.isNotEmpty()) {
-                FloatingActionButton(onClick = { onOpenNewRecord(filterVehicleId) }) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Tambah Rekod")
-                }
+            FloatingActionButton(onClick = { onOpenNewRecord(activeVehicle.id) }) {
+                Icon(Icons.Rounded.Add, contentDescription = "Tambah Rekod")
             }
         }
     ) { innerPadding ->
@@ -150,39 +205,51 @@ fun RecordsScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Tapisan kenderaan & tahun
+            // Tapisan tahun untuk kenderaan aktif
+            if (availableYears.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = filterYear == null,
+                        onClick = { filterYear = null },
+                        label = { Text("Semua Tahun") }
+                    )
+                    availableYears.forEach { yr ->
+                        FilterChip(
+                            selected = filterYear == yr,
+                            onClick = { filterYear = if (filterYear == yr) null else yr },
+                            label = { Text("$yr") }
+                        )
+                    }
+                }
+            }
+
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                FilterChip(
-                    selected = filterVehicleId == null,
-                    onClick = { filterVehicleId = null },
-                    label = { Text("Semua Kenderaan") }
+                Text(
+                    "${activeVehicle.name} • ${filtered.size} rekod",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                vehicles.forEach { v ->
-                    FilterChip(
-                        selected = filterVehicleId == v.id,
-                        onClick = { filterVehicleId = if (filterVehicleId == v.id) null else v.id },
-                        label = { Text(v.plateNumber) }
-                    )
-                }
-                availableYears.forEach { yr ->
-                    FilterChip(
-                        selected = filterYear == yr,
-                        onClick = { filterYear = if (filterYear == yr) null else yr },
-                        label = { Text("$yr") }
-                    )
-                }
+                Text(
+                    "Jumlah: ${FormatUtils.formatRm(filteredTotal)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
 
             if (filtered.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        if (vehicles.isEmpty()) "Tambah kenderaan di tab Kenderaan dahulu."
-                        else "Tiada rekod servis ditemui. Tekan + untuk mula atau masukkan rekod lampau.",
+                        "Tiada rekod servis untuk ${activeVehicle.name}. Tekan + untuk mula atau masukkan rekod lampau.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -193,10 +260,9 @@ fun RecordsScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(filtered, key = { it.id }) { record ->
-                        val v = vehicleMap[record.vehicleId]
                         RecordItemCard(
                             record = record,
-                            vehicleLabel = if (v != null) "${v.name} (${v.plateNumber})" else "-",
+                            vehicleLabel = "${activeVehicle.name} (${activeVehicle.plateNumber})",
                             onEdit = { onEditRecord(record) },
                             onDelete = { deleteCandidate = record },
                             onViewReceipt = { record.receiptImagePath?.let { previewImagePath = it } }
@@ -375,37 +441,37 @@ fun ServiceRecordFormDialog(
         vehicles.firstOrNull { it.id == (editingRecord?.vehicleId ?: initialVehicleId) } ?: vehicles.first()
     }
 
-    var selectedVehicle by remember { mutableStateOf(defaultVehicle) }
+    var selectedVehicle by remember(defaultVehicle.id) { mutableStateOf(defaultVehicle) }
     var vehicleMenuExpanded by remember { mutableStateOf(false) }
 
-    var title by remember { mutableStateOf(editingRecord?.title ?: "") }
-    var category by remember {
+    var title by remember(editingRecord?.id) { mutableStateOf(editingRecord?.title ?: "") }
+    var category by remember(editingRecord?.id) {
         mutableStateOf(ServiceCategory.fromNameOrLabel(editingRecord?.category))
     }
     var categoryMenuExpanded by remember { mutableStateOf(false) }
 
-    var serviceDateMillis by remember {
+    var serviceDateMillis by remember(editingRecord?.id) {
         mutableStateOf(editingRecord?.serviceDateMillis ?: System.currentTimeMillis())
     }
-    var odometerText by remember {
+    var odometerText by remember(editingRecord?.id, defaultVehicle.id) {
         mutableStateOf(
             (editingRecord?.odometerKm ?: defaultVehicle.currentOdometer).takeIf { it > 0 }?.toString() ?: ""
         )
     }
-    var costText by remember {
+    var costText by remember(editingRecord?.id) {
         mutableStateOf(editingRecord?.costRm?.takeIf { it > 0 }?.toString() ?: "")
     }
-    var workshop by remember { mutableStateOf(editingRecord?.workshopName ?: "") }
-    var notes by remember { mutableStateOf(editingRecord?.notes ?: "") }
-    var receiptPath by remember { mutableStateOf(editingRecord?.receiptImagePath) }
+    var workshop by remember(editingRecord?.id) { mutableStateOf(editingRecord?.workshopName ?: "") }
+    var notes by remember(editingRecord?.id) { mutableStateOf(editingRecord?.notes ?: "") }
+    var receiptPath by remember(editingRecord?.id) { mutableStateOf(editingRecord?.receiptImagePath) }
 
-    var nextDateMillis by remember {
+    var nextDateMillis by remember(editingRecord?.id, defaultVehicle.id) {
         mutableStateOf<Long?>(
             editingRecord?.nextServiceDateMillis
                 ?: FormatUtils.addMonths(serviceDateMillis, defaultVehicle.defaultIntervalMonths)
         )
     }
-    var nextOdoText by remember {
+    var nextOdoText by remember(editingRecord?.id, defaultVehicle.id) {
         mutableStateOf(
             editingRecord?.nextServiceOdometerKm?.toString()
                 ?: ((defaultVehicle.currentOdometer + defaultVehicle.defaultIntervalKm).takeIf { it > 0 }?.toString() ?: "")
