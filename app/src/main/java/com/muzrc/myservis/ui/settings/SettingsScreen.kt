@@ -3,16 +3,22 @@ package com.muzrc.myservis.ui.settings
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -24,11 +30,10 @@ import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,9 +43,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -53,15 +56,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.muzrc.myservis.BuildConfig
+import com.muzrc.myservis.data.prefs.AppLanguage
 import com.muzrc.myservis.data.prefs.ThemeMode
 import com.muzrc.myservis.ui.MainViewModel
 import com.muzrc.myservis.ui.components.FormatUtils
+import com.muzrc.myservis.ui.components.ModernCard
+import com.muzrc.myservis.ui.components.ModernOutlinedButton
+import com.muzrc.myservis.ui.components.ModernPrimaryButton
+import com.muzrc.myservis.ui.components.SectionHeader
+import com.muzrc.myservis.ui.i18n.LocalAppLanguage
+import com.muzrc.myservis.ui.i18n.LocalAppStrings
 import com.muzrc.myservis.updater.ApkDownloadService
 import com.muzrc.myservis.updater.DownloadState
 import java.io.File
@@ -70,7 +83,10 @@ import java.io.File
 @Composable
 fun SettingsScreen(vm: MainViewModel) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
+    val lang = LocalAppLanguage.current
     val themeMode by vm.themeMode.collectAsState()
+    val appLanguage by vm.appLanguage.collectAsState()
     val availableModels by vm.availableModels.collectAsState()
     val selectedModelId by vm.selectedModelId.collectAsState()
     val isTestingKey by vm.isTestingKey.collectAsState()
@@ -108,43 +124,116 @@ fun SettingsScreen(vm: MainViewModel) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. TEMA
-        SettingsSectionCard("Penampilan & Tema") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 1. SUIS DWIBAHASA (DEFAULT ENGLISH)
+        ModernCard(verticalSpacing = 10) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    Icons.Rounded.Translate,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    strings.languageSectionTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Text(
+                strings.languageSubtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 FilterChip(
-                    selected = themeMode == ThemeMode.SYSTEM,
-                    onClick = { vm.setThemeMode(ThemeMode.SYSTEM) },
-                    label = { Text("Sistem") }
+                    selected = appLanguage == AppLanguage.EN,
+                    onClick = { vm.setAppLanguage(AppLanguage.EN) },
+                    shape = RoundedCornerShape(12.dp),
+                    label = {
+                        Text(
+                            strings.languageEnglish,
+                            maxLines = 1,
+                            softWrap = false,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    },
+                    modifier = Modifier.weight(1f)
                 )
                 FilterChip(
-                    selected = themeMode == ThemeMode.LIGHT,
-                    onClick = { vm.setThemeMode(ThemeMode.LIGHT) },
-                    label = { Text("Cerah") }
-                )
-                FilterChip(
-                    selected = themeMode == ThemeMode.DARK,
-                    onClick = { vm.setThemeMode(ThemeMode.DARK) },
-                    label = { Text("Gelap") }
+                    selected = appLanguage == AppLanguage.MS,
+                    onClick = { vm.setAppLanguage(AppLanguage.MS) },
+                    shape = RoundedCornerShape(12.dp),
+                    label = {
+                        Text(
+                            strings.languageMalay,
+                            maxLines = 1,
+                            softWrap = false,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    },
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
 
-        // 2. GOOGLE AI STUDIO (DINAMIK)
-        SettingsSectionCard("Google AI Studio (Pengekstrak Resit)") {
+        // 2. PENAMPILAN & TEMA
+        ModernCard(verticalSpacing = 10) {
+            SectionHeader(title = strings.appearanceSectionTitle)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    ThemeMode.SYSTEM to strings.themeSystem,
+                    ThemeMode.LIGHT to strings.themeLight,
+                    ThemeMode.DARK to strings.themeDark
+                ).forEach { (mode, label) ->
+                    FilterChip(
+                        selected = themeMode == mode,
+                        onClick = { vm.setThemeMode(mode) },
+                        shape = RoundedCornerShape(12.dp),
+                        label = {
+                            Text(
+                                label,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // 3. GOOGLE AI STUDIO (DINAMIK)
+        ModernCard(verticalSpacing = 11) {
+            SectionHeader(title = strings.aiStudioSectionTitle)
             OutlinedTextField(
                 value = apiKeyInput,
                 onValueChange = { apiKeyInput = it },
-                label = { Text("API Key Google AI Studio") },
+                label = { Text(strings.apiKeyLabel) },
                 singleLine = true,
+                shape = RoundedCornerShape(14.dp),
                 visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
                     IconButton(onClick = { showApiKey = !showApiKey }) {
                         Icon(
                             if (showApiKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            contentDescription = "Tunjuk Key"
+                            contentDescription = strings.toggleKeyDesc
                         )
                     }
                 },
@@ -154,16 +243,32 @@ fun SettingsScreen(vm: MainViewModel) {
             Button(
                 onClick = { vm.testApiKeyAndFetchModels(apiKeyInput) },
                 enabled = !isTestingKey && apiKeyInput.isNotBlank(),
-                modifier = Modifier.fillMaxWidth()
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 46.dp)
             ) {
                 if (isTestingKey) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.size(8.dp))
-                    Text("Menguji Key & Muat Turun Model...")
+                    Text(
+                        strings.testingApiKey,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 } else {
                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(6.dp))
-                    Text("Uji API Key & Muat Turun Senarai Model")
+                    Text(
+                        strings.testApiKeyBtn,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
 
@@ -175,10 +280,11 @@ fun SettingsScreen(vm: MainViewModel) {
                     OutlinedTextField(
                         value = availableModels.firstOrNull { it.id == selectedModelId }?.let {
                             "${it.displayName} (${it.id})"
-                        } ?: selectedModelId.ifBlank { "Pilih model AI" },
+                        } ?: selectedModelId.ifBlank { strings.selectAiModelPlaceholder },
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Model AI Dipilih (${availableModels.size} tersedia)") },
+                        shape = RoundedCornerShape(14.dp),
+                        label = { Text(strings.selectedModelLabel(availableModels.size)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelMenuExpanded) },
                         modifier = Modifier
                             .menuAnchor()
@@ -193,7 +299,11 @@ fun SettingsScreen(vm: MainViewModel) {
                                 text = {
                                     Column {
                                         Text(m.displayName, fontWeight = FontWeight.SemiBold)
-                                        Text(m.id, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            m.id,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                 },
                                 onClick = {
@@ -206,28 +316,28 @@ fun SettingsScreen(vm: MainViewModel) {
                 }
             } else {
                 Text(
-                    "Masukkan API Key & tekan butang di atas untuk memuat turun semua model Gemini yang tersedia.",
+                    strings.aiStudioHint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
-        // 3. GOOGLE DRIVE SYNC (OPSYENAL - appDataFolder)
-        SettingsSectionCard("Sync Cloud Google Drive (Opsyenal)") {
+        // 4. GOOGLE DRIVE SYNC (OPSYENAL - appDataFolder)
+        ModernCard(verticalSpacing = 11) {
+            SectionHeader(title = strings.driveSectionTitle)
             Text(
-                "Fail backup disimpan dalam ruang khas aplikasi (appDataFolder) Google Drive anda. Fungsi ini pilihan — semua data tetap disimpan kekal di telefon.",
+                strings.driveDesc,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             if (driveEmail == null) {
-                OutlinedButton(
+                ModernOutlinedButton(
+                    text = strings.connectDriveBtn,
                     onClick = { driveSignInLauncher.launch(vm.driveManager.getSignInIntent()) },
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Sambung Akaun Google Drive")
-                }
+                )
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -235,12 +345,24 @@ fun SettingsScreen(vm: MainViewModel) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Disambung: $driveEmail", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            strings.connectedPrefix(driveEmail!!),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         if (lastSync > 0L) {
-                            Text("Sync terakhir: ${FormatUtils.formatDate(lastSync)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                strings.lastSyncPrefix(FormatUtils.formatDate(lastSync, lang)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
-                    TextButton(onClick = { vm.signOutDrive() }) { Text("Keluar") }
+                    TextButton(onClick = { vm.signOutDrive() }) {
+                        Text(strings.signOut, maxLines = 1, softWrap = false)
+                    }
                 }
 
                 Row(
@@ -248,75 +370,78 @@ fun SettingsScreen(vm: MainViewModel) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Auto-Sync selepas setiap rekod", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        strings.autoSyncLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.size(8.dp))
                     Switch(checked = driveAutoSync, onCheckedChange = { vm.setDriveAutoSync(it) })
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ModernPrimaryButton(
+                        text = strings.backup,
+                        icon = Icons.Rounded.CloudUpload,
+                        enabled = !isSyncingDrive,
                         onClick = { vm.uploadBackupToDrive() },
-                        enabled = !isSyncingDrive,
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.size(4.dp))
-                        Text("Backup")
-                    }
-                    OutlinedButton(
+                    )
+                    ModernOutlinedButton(
+                        text = strings.restore,
+                        icon = Icons.Rounded.CloudDownload,
+                        enabled = !isSyncingDrive,
                         onClick = { vm.restoreBackupFromDrive() },
-                        enabled = !isSyncingDrive,
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Rounded.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.size(4.dp))
-                        Text("Pulih")
-                    }
+                    )
                 }
             }
         }
 
-        // 4. EKSPORT & BACKUP LOKAL (JSON / CSV)
-        SettingsSectionCard("Backup & Eksport Lokal") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
+        // 5. EKSPORT & BACKUP LOKAL (JSON / CSV)
+        ModernCard(verticalSpacing = 11) {
+            SectionHeader(title = strings.localBackupSectionTitle)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ModernOutlinedButton(
+                    text = strings.exportJsonBtn,
+                    icon = Icons.Rounded.FileUpload,
                     onClick = {
                         vm.exportAllJson { f ->
-                            FormatUtils.shareFile(context, f, "application/json", "Simpan Backup JSON MyServis")
+                            FormatUtils.shareFile(context, f, "application/json", strings.shareJsonTitle)
                         }
                     },
                     modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.size(4.dp))
-                    Text("Eksport JSON")
-                }
-                OutlinedButton(
+                )
+                ModernOutlinedButton(
+                    text = strings.importJsonBtn,
+                    icon = Icons.Rounded.FileDownload,
                     onClick = { importJsonLauncher.launch("application/json") },
                     modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.size(4.dp))
-                    Text("Import JSON")
-                }
+                )
             }
-            OutlinedButton(
+            ModernOutlinedButton(
+                text = strings.exportCsvBtn,
+                icon = Icons.Rounded.Download,
                 onClick = {
                     vm.exportAllCsv { f ->
-                        FormatUtils.shareFile(context, f, "text/csv", "Eksport Rekod Servis (CSV / Excel)")
+                        FormatUtils.shareFile(context, f, "text/csv", strings.shareCsvTitle)
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.size(6.dp))
-                Text("Eksport Semua Rekod ke CSV (Excel)")
-            }
+            )
         }
 
-        // 5. KEMAS KINI MANUAL GITHUB (FOREGROUND SERVICE)
-        SettingsSectionCard("Kemas Kini Aplikasi (GitHub)") {
+        // 6. KEMAS KINI MANUAL GITHUB (FOREGROUND SERVICE)
+        ModernCard(verticalSpacing = 11) {
+            SectionHeader(title = strings.appUpdateSectionTitle)
             Text(
-                "Versi Semasa: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) • Repo: MuzRC/MyServis",
+                strings.currentVersionInfo(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -324,53 +449,81 @@ fun SettingsScreen(vm: MainViewModel) {
             Button(
                 onClick = { vm.checkForAppUpdate() },
                 enabled = !isCheckingUpdate,
-                modifier = Modifier.fillMaxWidth()
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 46.dp)
             ) {
                 if (isCheckingUpdate) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.size(8.dp))
-                    Text("Menyemak GitHub...")
+                    Text(
+                        strings.checkingGithub,
+                        maxLines = 1,
+                        softWrap = false,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 } else {
                     Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(6.dp))
-                    Text("Semak Kemas Kini")
+                    Text(
+                        strings.checkUpdateBtn,
+                        maxLines = 1,
+                        softWrap = false,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
 
             updateInfo?.let { info ->
-                HorizontalDivider()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Text(
-                    if (info.isUpdateAvailable) "Versi Baharu Tersedia: v${info.versionName}"
-                    else "Versi Terkini: v${info.versionName}",
+                    if (info.isUpdateAvailable) strings.newVersionAvailable(info.versionName)
+                    else strings.latestVersionLabel(info.versionName),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(info.releaseNotes, style = MaterialTheme.typography.bodySmall)
 
                 if (info.isUpdateAvailable) {
-                    Button(
-                        onClick = { vm.startApkDownload(info) },
+                    ModernPrimaryButton(
+                        text = strings.downloadInstallBtn,
                         enabled = downloadState !is DownloadState.Downloading,
+                        onClick = { vm.startApkDownload(info) },
                         modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Muat Turun & Pasang (Latar Belakang)")
-                    }
+                    )
                 }
             }
 
             when (val st = downloadState) {
                 is DownloadState.Downloading -> {
                     Text(
-                        "Memuat turun... ${st.progress}% (boleh matikan skrin)",
+                        strings.downloadingProgress(st.progress),
                         style = MaterialTheme.typography.labelMedium
                     )
-                    LinearProgressIndicator(
-                        progress = { st.progress / 100f },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    val frac = (st.progress / 100f).coerceIn(0f, 1f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        if (frac > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(frac)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                        }
+                    }
                 }
                 is DownloadState.Completed -> {
-                    OutlinedButton(
+                    ModernOutlinedButton(
+                        text = strings.openApkInstallerBtn,
                         onClick = {
                             val f = File(st.apkPath)
                             if (f.exists()) {
@@ -378,56 +531,41 @@ fun SettingsScreen(vm: MainViewModel) {
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Buka Pemasangan APK")
-                    }
+                    )
                 }
                 is DownloadState.Error -> {
-                    Text("Ralat muat turun: ${st.message}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Text(
+                        strings.downloadErrorPrefix(st.message),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
                 else -> {}
             }
         }
 
-        // 6. KEBENARAN & PERINGATAN
-        SettingsSectionCard("Kebenaran & Peringatan") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
+        // 7. KEBENARAN & PERINGATAN
+        ModernCard(verticalSpacing = 11) {
+            SectionHeader(title = strings.permissionsSectionTitle)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ModernOutlinedButton(
+                    text = strings.permissionsBtn,
+                    icon = Icons.Rounded.Security,
                     onClick = { vm.reopenOnboarding() },
                     modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Rounded.Security, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.size(4.dp))
-                    Text("Kebenaran")
-                }
-                OutlinedButton(
+                )
+                ModernOutlinedButton(
+                    text = strings.checkNotifBtn,
+                    icon = Icons.Rounded.NotificationsActive,
                     onClick = { vm.testReminderNow() },
                     modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.size(4.dp))
-                    Text("Semak Notif")
-                }
+                )
             }
         }
 
-        Spacer(Modifier.height(16.dp))
-    }
-}
-
-@Composable
-private fun SettingsSectionCard(
-    title: String,
-    content: @Composable () -> Unit
-) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            content()
-        }
+        Spacer(Modifier.height(12.dp))
     }
 }

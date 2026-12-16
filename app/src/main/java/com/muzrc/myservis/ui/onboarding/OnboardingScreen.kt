@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
@@ -30,13 +32,10 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -54,11 +53,16 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.muzrc.myservis.ui.components.ModernCard
+import com.muzrc.myservis.ui.components.ModernOutlinedButton
+import com.muzrc.myservis.ui.components.ModernPrimaryButton
+import com.muzrc.myservis.ui.i18n.LocalAppStrings
 import com.muzrc.myservis.ui.theme.OkGreen
 
 @Composable
 fun OnboardingScreen(onFinish: () -> Unit) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var refreshTick by remember { mutableIntStateOf(0) }
 
@@ -99,30 +103,41 @@ fun OnboardingScreen(onFinish: () -> Unit) {
         pm.isIgnoringBatteryOptimizations(context.packageName)
     }
 
-    Scaffold { innerPadding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 20.dp, vertical = 16.dp)
+                .padding(horizontal = 18.dp, vertical = 18.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(
-                    Icons.Rounded.DirectionsCar,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(40.dp)
-                )
-                Column {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Icon(
+                        Icons.Rounded.DirectionsCar,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(12.dp)
+                            .size(30.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Selamat Datang ke MyServis",
+                        strings.welcomeTitle,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        "Benarkan akses penting di bawah supaya peringatan servis, imbasan resit AI & kemas kini latar belakang berjalan lancar.",
+                        strings.welcomeDesc,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -133,9 +148,11 @@ fun OnboardingScreen(onFinish: () -> Unit) {
 
             PermissionRowCard(
                 icon = Icons.Rounded.NotificationsActive,
-                title = "Notifikasi Peringatan",
-                desc = "Amaran 2 minggu sebelum servis, lewat tarikh & kemajuan muat turun.",
+                title = strings.permNotifTitle,
+                desc = strings.permNotifDesc,
                 granted = notifGranted,
+                allowLabel = strings.allow,
+                grantedDesc = strings.grantedDesc,
                 onRequest = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         runtimePermsLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
@@ -145,9 +162,11 @@ fun OnboardingScreen(onFinish: () -> Unit) {
 
             PermissionRowCard(
                 icon = Icons.Rounded.CameraAlt,
-                title = "Kamera (Imbas Resit AI)",
-                desc = "Ambil gambar resit bengkel untuk pengekstrak automatik Gemini AI.",
+                title = strings.permCameraTitle,
+                desc = strings.permCameraDesc,
                 granted = cameraGranted,
+                allowLabel = strings.allow,
+                grantedDesc = strings.grantedDesc,
                 onRequest = {
                     runtimePermsLauncher.launch(arrayOf(Manifest.permission.CAMERA))
                 }
@@ -155,9 +174,11 @@ fun OnboardingScreen(onFinish: () -> Unit) {
 
             PermissionRowCard(
                 icon = Icons.Rounded.Alarm,
-                title = "Penggera Tepat (Exact Alarm)",
-                desc = "Pastikan notifikasi servis dihantar tepat pada harinya.",
+                title = strings.permExactAlarmTitle,
+                desc = strings.permExactAlarmDesc,
                 granted = exactAlarmGranted,
+                allowLabel = strings.allow,
+                grantedDesc = strings.grantedDesc,
                 onRequest = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         runCatching {
@@ -173,9 +194,11 @@ fun OnboardingScreen(onFinish: () -> Unit) {
 
             PermissionRowCard(
                 icon = Icons.Rounded.SystemUpdate,
-                title = "Pasang Kemas Kini APK",
-                desc = "Buka skrin pemasangan secara automatik selepas muat turun dari GitHub.",
+                title = strings.permInstallTitle,
+                desc = strings.permInstallDesc,
                 granted = installGranted,
+                allowLabel = strings.allow,
+                grantedDesc = strings.grantedDesc,
                 onRequest = {
                     runCatching {
                         context.startActivity(
@@ -189,9 +212,11 @@ fun OnboardingScreen(onFinish: () -> Unit) {
 
             PermissionRowCard(
                 icon = Icons.Rounded.BatteryChargingFull,
-                title = "Abaikan Optimasi Bateri",
-                desc = "Supaya muat turun update tidak terputus walaupun skrin telefon dimatikan.",
+                title = strings.permBatteryTitle,
+                desc = strings.permBatteryDesc,
                 granted = batteryIgnored,
+                allowLabel = strings.allow,
+                grantedDesc = strings.grantedDesc,
                 onRequest = {
                     runCatching {
                         context.startActivity(
@@ -206,7 +231,8 @@ fun OnboardingScreen(onFinish: () -> Unit) {
             Spacer(Modifier.height(6.dp))
 
             if (!notifGranted || !cameraGranted) {
-                OutlinedButton(
+                ModernOutlinedButton(
+                    text = strings.requestNotifCameraBtn,
                     onClick = {
                         val perms = buildList {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -217,19 +243,14 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                         runtimePermsLauncher.launch(perms)
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Minta Kebenaran Notifikasi & Kamera")
-                }
+                )
             }
 
-            Button(
+            ModernPrimaryButton(
+                text = strings.startUsingAppBtn,
                 onClick = onFinish,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-            ) {
-                Text("Mula Guna MyServis", fontWeight = FontWeight.SemiBold)
-            }
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -240,36 +261,45 @@ private fun PermissionRowCard(
     title: String,
     desc: String,
     granted: Boolean,
+    allowLabel: String,
+    grantedDesc: String,
     onRequest: () -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    ModernCard(contentPadding = PaddingValues(14.dp), verticalSpacing = 0) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = if (granted) OkGreen else MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(28.dp)
-            )
-            Column(modifier = Modifier.weight(1f)) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (granted) OkGreen.copy(alpha = 0.14f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = if (granted) OkGreen else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .padding(9.dp)
+                        .size(22.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (granted) {
-                Icon(Icons.Rounded.CheckCircle, contentDescription = "Dibenarkan", tint = OkGreen)
+                Icon(
+                    Icons.Rounded.CheckCircle,
+                    contentDescription = grantedDesc,
+                    tint = OkGreen,
+                    modifier = Modifier.size(24.dp)
+                )
             } else {
-                OutlinedButton(onClick = onRequest) {
-                    Text("Benar")
-                }
+                ModernOutlinedButton(
+                    text = allowLabel,
+                    onClick = onRequest
+                )
             }
         }
     }
