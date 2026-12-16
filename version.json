@@ -1,10 +1,10 @@
 {
-  "versionCode": 9,
-  "versionName": "1.0.9",
-  "latestVersion": "1.0.9",
-  "apkUrl": "https://github.com/MuzRC/MyServis/releases/download/v1.0.9/MyServis-v1.0.9-signed.apk",
-  "downloadUrl": "https://github.com/MuzRC/MyServis/releases/download/v1.0.9/MyServis-v1.0.9-signed.apk",
-  "size": 2854591,
-  "releaseNotes": "- Baiki logik mileage & jadual peringatan ikut kategori pada borang rekod",
+  "versionCode": 14,
+  "versionName": "1.0.14",
+  "latestVersion": "1.0.14",
+  "apkUrl": "https://github.com/MuzRC/MyServis/releases/download/v1.0.14/MyServis-v1.0.14-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/MyServis/releases/download/v1.0.14/MyServis-v1.0.14-signed.apk",
+  "size": 2870975,
+  "releaseNotes": "- Sokongan penuh bahasa Melayu dan Inggeris kini tersedia di seluruh aplikasi, termasuk paparan utama, tetapan, dan notifikasi.\n- Reka bentuk paparan utama, rekod kenderaan, dan skrin pautan awal kini tampil lebih moden, kemas, dan mudah digunakan.\n- Penambahbaikan pada fungsi eksport laporan dalam format PDF dan CSV agar lebih lancar.\n- Kemas kini sistem sokongan muat turun dan kemas kini aplikasi di dalam peranti.",
   "updatedAt": "2026-12-16"
 }
