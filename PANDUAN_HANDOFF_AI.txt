@@ -98,12 +98,17 @@ Arahan ini dilarang dipadam.
 ================================================================================
 REKOD PERUBAHAN STRUKTUR FAIL (TERKINI)
 ================================================================================
-[ROMBAKAN UI AMOLED DARK TONAL MINIMALISM — FASA 4 (LENGKAP)]
+[CIRI BAHARU: TARIKH PENDAFTARAN & UMUR KENDERAAN (BARU / SEDERHANA / LAMA / ANTIK)]
 - Ditambah:
   * Tiada.
 - Diubah / Dijana Penuh:
-  * app/src/main/java/com/muzrc/myservis/updater/ApkDownloadService.kt
-  * app/src/main/java/com/muzrc/myservis/ui/settings/SettingsScreen.kt
+  * app/src/main/java/com/muzrc/myservis/data/local/ServiceModels.kt
+  * app/src/main/java/com/muzrc/myservis/data/local/AppDatabase.kt
+  * app/src/main/java/com/muzrc/myservis/ui/theme/Theme.kt
+  * app/src/main/java/com/muzrc/myservis/ui/i18n/AppStrings.kt
+  * app/src/main/java/com/muzrc/myservis/ui/dashboard/DashboardScreen.kt
+  * app/src/main/java/com/muzrc/myservis/ui/vehicles/VehiclesScreen.kt
+  * app/src/main/java/com/muzrc/myservis/data/export/ExportManager.kt
   * PANDUAN_HANDOFF_AI.txt
 - Dipadam:
   * Tiada.
@@ -125,23 +130,22 @@ REKOD STATUS KERJA
 - Ciri Baharu: Kalkulator, Timing Belt & Belting, Asingkan Harga Part & Kos Upah — Fasa 1 & Fasa 2:
   * ServiceModels.kt, AppDatabase.kt (v2 + MIGRATION_1_2), GeminiApiClient.kt, AppStrings.kt, ExportManager.kt, RecordsScreen.kt, dan DashboardScreen.kt.
 - Rombakan Gaya UI AMOLED Dark Tonal Minimalism & App Icon Baharu — Fasa 1 hingga Fasa 4 (SELESAI SEPENUHNYA):
-  * Fasa 1: App Icon adaptif AMOLED + lapisan monochrome Android 13+, themes.xml hitam pekat, PrefsManager lalai DARK, Theme.kt palet AMOLED penuh, 7 komponen UI Kit wajib + CollapsibleTonalCard dalam CommonComponents.kt, MainActivity.kt (bar kenderaan bertona & bar bawah 15% cyan), serta kamus dwibahasa tambahan dalam AppStrings.kt.
-  * Fasa 2: DashboardScreen.kt, VehiclesScreen.kt, dan OnboardingScreen.kt disusun semula ke AMOLED Dark Tonal dengan progressive disclosure, lencana berdenyut, CompactStepperRow & ikon '?' terapung.
-  * Fasa 3: RecordsScreen.kt disusun semula dengan SegmentedPillRow (Semua | Terkini | Arkib), tapisan tahun boleh lipat, kad pecahan Part/Upah dwi-warna, borang servis bertona AMOLED, 9 sub-kategori Belting dengan animasi expand/collapse, MinimalSwitchRow, serta dialog Kalkulator AMOLED.
-  * Fasa 4:
-    - SettingsScreen.kt: Dirapikan daripada 7 kad kepada 5 kad AMOLED berkelompok (Bahasa & Penampilan dalam 1 kad dengan SegmentedPillRow, Google AI Studio auto-lipat apabila sedia + '?' BYOK, Backup Lokal/Awan bertab SegmentedPillRow + '?' appDataFolder + MinimalSwitchRow Auto-Sync, Kemas Kini GitHub dengan lencana LIVE/UPDATE/LATEST + bar kemajuan gradasi + '?' Latar Belakang, dan Kebenaran & Peringatan dengan lencana nisbah langsung x/5).
-    - ApkDownloadService.kt (Semakan & Penambahbaikan Ciri Kemas Kini Manual):
-      * Muat turun atomik ke fail .part sebelum tukar nama ke .apk bersama semakan saiz penuh (elak APK rosak jika rangkaian terputus).
-      * Pengurusan PARTIAL_WAKE_LOCK + WifiLock + stopForeground/stopSelf dalam blok finally supaya muat turun berjalan berterusan walaupun skrin dimatikan (screen off) dan tidak bocor sumber.
-      * Mekanisme auto-pasang satu kali (one-shot compareAndSet) melalui main thread dengan semakan canRequestPackageInstalls() serta bendera FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TOP | FLAG_ACTIVITY_SINGLE_TOP bagi memastikan pemasangan automatik lancar tanpa masalah install freeze.
+  * App Icon adaptif AMOLED + monochrome Android 13+, palet tema AMOLED gelap penuh, 7 komponen UI Kit wajib, susun atur semula DashboardScreen, VehiclesScreen, OnboardingScreen, RecordsScreen, SettingsScreen, dan penambahbaikan ApkDownloadService (muat turun atomik .part -> .apk, WakeLock + WifiLock, auto-pasang one-shot bebas install freeze).
+- Ciri Baharu: Tarikh Pendaftaran & Umur Kenderaan Dengan Kategori Warna AMOLED (SELESAI):
+  * ServiceModels.kt: Tambah medan opsyenal registrationDateMillis pada VehicleEntity, enum VehicleAgeCategory (NEW <5 thn, MID_AGE 5-10 thn, OLDER 11-19 thn, CLASSIC >=20 thn), data class VehicleAgeInfo, dan kiraan umur tepat tahun & bulan computeAgeInfo().
+  * AppDatabase.kt: Naik taraf pangkalan data ke v3 bersama MIGRATION_2_3 (ALTER TABLE vehicles ADD COLUMN registrationDateMillis INTEGER) tanpa menjejaskan data sedia ada.
+  * Theme.kt: Tambah token warna ClassicViolet (#BB86FC) untuk kategori Antik/Classic (Baru #00E676, Sederhana #00E5FF, Lama #FFAB00, Antik #BB86FC).
+  * AppStrings.kt: Tambah kamus dwibahasa (EN/BM) bagi Tarikh Pendaftaran, format umur automatik (cth: 24 thn 3 bln / 24y 3m), label kategori BARU/SEDERHANA/LAMA/ANTIK & NEW/MID-AGE/OLDER/CLASSIC, serta baris meta PDF.
+  * DashboardScreen.kt: Paparkan umur kenderaan & lencana kapsul kategori warna AMOLED terus di bawah baris plat/jenis kenderaan pada bahagian atas Kad Hero serta tambah baris Tarikh Pendaftaran pada kad Info Servis & Dokumen.
+  * VehiclesScreen.kt: Tambah pemilih Tarikh Pendaftaran (boleh dikosongkan) pada dialog Tambah/Edit Kenderaan dan dialog Info Servis & Dokumen, serta paparkan lencana umur pada kad senarai kenderaan.
+  * ExportManager.kt: Keserasian backup JSON (v2, serasi dengan backup lama) dan paparan tarikh daftar + umur kenderaan pada laporan sejarah servis PDF.
 
 [SEDANG DILAKSANAKAN]
-- Rombakan UI AMOLED Dark Tonal Minimalism & App Icon Fasa 4 (fasa terakhir) telah dijana dalam pakej MyServis_AMOLED_Fasa4.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak, push ke GitHub, dan dibina melalui GitHub Actions.
+- Pakej ciri Tarikh Pendaftaran & Umur Kenderaan telah dijana dalam MyServis_UmurKenderaan.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub bagi binaan APK.
 
 [DALAM PERANCANGAN]
-- Binaan APK penuh melalui GitHub Actions selepas kesemua Fasa 1–4 di-push ke GitHub.
-- Ujian lapangan pada telefon untuk mengesahkan:
-  * App Icon AMOLED baharu (termasuk themed icon Android 13+).
-  * Susun atur kad AMOLED pada semua tab (Utama, Rekod, Tetapan, Kenderaan & Onboarding).
-  * Ciri Kalkulator, 9 sub-kategori Timing Belt & Belting, serta pecahan Harga Part vs Kos Upah.
-  * Kemas kini manual dalam aplikasi (muat turun semasa skrin dimatikan, auto-install selesai muat turun, bebas install freeze).
+- Ujian APK pada telefon untuk mengesahkan:
+  * Migrasi Room DB v2 -> v3 berjalan lancar tanpa kehilangan data sedia ada.
+  * Input Tarikh Pendaftaran pada borang Tambah/Edit Kenderaan & Info Servis & Dokumen.
+  * Paparan umur kenderaan & lencana warna kategori (Baru / Sederhana / Lama / Antik) pada header Kad Hero Dashboard & laporan PDF.
+  * Penambahbaikan lanjut mengikut maklum balas pengguna selepas ujian.

@@ -6,6 +6,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.muzrc.myservis.data.prefs.AppLanguage
+import java.util.Calendar
 
 enum class ServiceCategory(
     val label: String,
@@ -157,6 +158,19 @@ object ServiceTemplates {
     )
 }
 
+enum class VehicleAgeCategory {
+    NEW,      // < 5 years
+    MID_AGE,  // 5 - 10 years
+    OLDER,    // 11 - 19 years
+    CLASSIC   // >= 20 years
+}
+
+data class VehicleAgeInfo(
+    val years: Int,
+    val months: Int,
+    val category: VehicleAgeCategory
+)
+
 @Entity(tableName = "vehicles")
 data class VehicleEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -166,12 +180,41 @@ data class VehicleEntity(
     val currentOdometer: Int = 0,
     val defaultIntervalMonths: Int = 6,
     val defaultIntervalKm: Int = 10000,
+    val registrationDateMillis: Long? = null,
     val roadtaxExpiryMillis: Long? = null,
     val insuranceExpiryMillis: Long? = null,
     val roadtaxSnoozedUntilMillis: Long? = null,
     val insuranceSnoozedUntilMillis: Long? = null,
     val createdAt: Long = System.currentTimeMillis()
-)
+) {
+    fun computeAgeInfo(nowMillis: Long = System.currentTimeMillis()): VehicleAgeInfo? {
+        val regMillis = registrationDateMillis ?: return null
+        if (regMillis <= 0L) return null
+        val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        val regCal = Calendar.getInstance().apply { timeInMillis = regMillis }
+        if (regCal.after(nowCal)) {
+            return VehicleAgeInfo(0, 0, VehicleAgeCategory.NEW)
+        }
+        var years = nowCal.get(Calendar.YEAR) - regCal.get(Calendar.YEAR)
+        var months = nowCal.get(Calendar.MONTH) - regCal.get(Calendar.MONTH)
+        if (nowCal.get(Calendar.DAY_OF_MONTH) < regCal.get(Calendar.DAY_OF_MONTH)) {
+            months -= 1
+        }
+        if (months < 0) {
+            years -= 1
+            months += 12
+        }
+        years = years.coerceAtLeast(0)
+        months = months.coerceAtLeast(0)
+        val cat = when {
+            years < 5 -> VehicleAgeCategory.NEW
+            years <= 10 -> VehicleAgeCategory.MID_AGE
+            years <= 19 -> VehicleAgeCategory.OLDER
+            else -> VehicleAgeCategory.CLASSIC
+        }
+        return VehicleAgeInfo(years = years, months = months, category = cat)
+    }
+}
 
 @Entity(
     tableName = "service_records",

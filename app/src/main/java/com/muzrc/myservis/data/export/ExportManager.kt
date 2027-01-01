@@ -20,7 +20,7 @@ import java.util.Locale
 
 data class BackupPayload(
     val app: String = "MyServis",
-    val version: Int = 1,
+    val version: Int = 2,
     val exportedAtMillis: Long = System.currentTimeMillis(),
     val vehicles: List<VehicleEntity> = emptyList(),
     val records: List<ServiceRecordEntity> = emptyList()
@@ -165,6 +165,18 @@ object ExportManager {
                     ),
                     margin, y, subPaint
                 )
+                val regAgeInfo = vehicle.computeAgeInfo()
+                if (vehicle.registrationDateMillis != null && regAgeInfo != null) {
+                    y += 14f
+                    canvas.drawText(
+                        s.pdfRegistrationMeta(
+                            dateFmt.format(Date(vehicle.registrationDateMillis)),
+                            s.vehicleAgeText(regAgeInfo.years, regAgeInfo.months),
+                            s.vehicleAgeCategoryLabel(regAgeInfo.category)
+                        ),
+                        margin, y, subPaint
+                    )
+                }
                 y += 15f
                 canvas.drawText(
                     s.pdfSummaryMeta(sorted.size, totalCost, costPerKm, dateFmt.format(Date())),

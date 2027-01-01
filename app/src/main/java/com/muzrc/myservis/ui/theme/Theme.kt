@@ -35,6 +35,7 @@ val AccentPrimary = Color(0xFF00E5FF)
 val SemanticSuccess = Color(0xFF00E676)
 val SemanticWarning = Color(0xFFFFAB00)
 val SemanticDanger = Color(0xFFFF5252)
+val ClassicViolet = Color(0xFFBB86FC)
 val TextPrimaryDark = Color(0xFFF0F6FC)
 val TextSecondaryDark = Color(0xFF8B949E)
 

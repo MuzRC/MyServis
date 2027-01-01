@@ -2,6 +2,7 @@ package com.muzrc.myservis.ui.i18n
 
 import android.content.Context
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.muzrc.myservis.data.local.VehicleAgeCategory
 import com.muzrc.myservis.data.prefs.AppLanguage
 import com.muzrc.myservis.data.prefs.PrefsManager
 import java.util.Locale
@@ -261,12 +262,40 @@ data class AppStrings(
     val helpBackgroundUpdateTitle: String,
     val helpBackgroundUpdateBody: String,
     val helpExactAlarmTitle: String,
-    val helpExactAlarmBody: String
+    val helpExactAlarmBody: String,
+    // Vehicle Registration Date & Age Categories
+    val registrationDateLabel: String,
+    val registrationDateRow: String,
+    val vehicleAgeLabel: String,
+    val ageCategoryNew: String,
+    val ageCategoryMid: String,
+    val ageCategoryOlder: String,
+    val ageCategoryClassic: String
 ) {
     val isMs: Boolean get() = language == AppLanguage.MS
     val dateLocale: Locale get() = if (isMs) Locale("ms", "MY") else Locale.ENGLISH
 
     fun permissionsRatioBadge(granted: Int, total: Int): String = "$granted/$total"
+
+    fun vehicleAgeText(years: Int, months: Int): String = when {
+        years <= 0 && months <= 0 -> if (isMs) "< 1 bln" else "< 1 mo"
+        years <= 0 -> if (isMs) "$months bln" else "${months}m"
+        months <= 0 -> if (isMs) "$years thn" else "${years}y"
+        else -> if (isMs) "$years thn $months bln" else "${years}y ${months}m"
+    }
+
+    fun vehicleAgeCategoryLabel(category: VehicleAgeCategory): String = when (category) {
+        VehicleAgeCategory.NEW -> ageCategoryNew
+        VehicleAgeCategory.MID_AGE -> ageCategoryMid
+        VehicleAgeCategory.OLDER -> ageCategoryOlder
+        VehicleAgeCategory.CLASSIC -> ageCategoryClassic
+    }
+
+    fun pdfRegistrationMeta(regDateStr: String, ageText: String, categoryLabel: String): String = if (isMs) {
+        "Tarikh Daftar: $regDateStr  |  Umur: $ageText ($categoryLabel)"
+    } else {
+        "Registered: $regDateStr  |  Age: $ageText ($categoryLabel)"
+    }
 
     fun vehicleTypeLabel(raw: String): String = when (raw.trim().lowercase(Locale.US)) {
         "kereta", "car" -> vehicleTypeCar
@@ -782,7 +811,14 @@ data class AppStrings(
             helpBackgroundUpdateTitle = "Background APK Updater",
             helpBackgroundUpdateBody = "Downloads updates from GitHub via a foreground service so transfers continue even when the screen turns off, then launches the installer automatically.",
             helpExactAlarmTitle = "Exact Alarm Permission",
-            helpExactAlarmBody = "Allows Android to trigger service, roadtax, and insurance reminders right on schedule without battery delay."
+            helpExactAlarmBody = "Allows Android to trigger service, roadtax, and insurance reminders right on schedule without battery delay.",
+            registrationDateLabel = "Registration Date (Optional)",
+            registrationDateRow = "Registration Date",
+            vehicleAgeLabel = "Vehicle Age",
+            ageCategoryNew = "NEW",
+            ageCategoryMid = "MID-AGE",
+            ageCategoryOlder = "OLDER",
+            ageCategoryClassic = "CLASSIC"
         )
 
         val ms = AppStrings(
@@ -1026,7 +1062,14 @@ data class AppStrings(
             helpBackgroundUpdateTitle = "Kemas Kini APK Latar Belakang",
             helpBackgroundUpdateBody = "Memuat turun fail APK dari GitHub melalui servis latar hadapan supaya tidak terputus walaupun skrin dimatikan, kemudian membuka pemasang secara automatik.",
             helpExactAlarmTitle = "Kebenaran Penggera Tepat",
-            helpExactAlarmBody = "Membolehkan Android menghantar notifikasi peringatan servis, roadtax dan insurans tepat pada masanya tanpa sekatan bateri."
+            helpExactAlarmBody = "Membolehkan Android menghantar notifikasi peringatan servis, roadtax dan insurans tepat pada masanya tanpa sekatan bateri.",
+            registrationDateLabel = "Tarikh Pendaftaran (Opsyenal)",
+            registrationDateRow = "Tarikh Pendaftaran",
+            vehicleAgeLabel = "Umur Kenderaan",
+            ageCategoryNew = "BARU",
+            ageCategoryMid = "SEDERHANA",
+            ageCategoryOlder = "LAMA",
+            ageCategoryClassic = "ANTIK"
         )
     }
 }

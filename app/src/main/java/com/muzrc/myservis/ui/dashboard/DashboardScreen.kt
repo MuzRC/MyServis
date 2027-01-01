@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.muzrc.myservis.data.local.ServiceCategory
+import com.muzrc.myservis.data.local.VehicleAgeCategory
 import com.muzrc.myservis.data.local.VehicleEntity
 import com.muzrc.myservis.data.prefs.AppLanguage
 import com.muzrc.myservis.ui.MainViewModel
@@ -76,6 +77,7 @@ import com.muzrc.myservis.ui.i18n.AppStrings
 import com.muzrc.myservis.ui.i18n.LocalAppLanguage
 import com.muzrc.myservis.ui.i18n.LocalAppStrings
 import com.muzrc.myservis.ui.theme.AccentPrimary
+import com.muzrc.myservis.ui.theme.ClassicViolet
 import com.muzrc.myservis.ui.theme.SemanticDanger
 import com.muzrc.myservis.ui.theme.SemanticSuccess
 import com.muzrc.myservis.ui.theme.SemanticWarning
@@ -280,7 +282,10 @@ fun DashboardScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val vehicleAgeInfo = remember(activeVehicle.registrationDateMillis) {
+                    activeVehicle.computeAgeInfo()
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = activeVehicle.name,
                         style = MaterialTheme.typography.titleLarge,
@@ -296,6 +301,27 @@ fun DashboardScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (vehicleAgeInfo != null) {
+                        val ageColor = vehicleAgeAccentColor(vehicleAgeInfo.category)
+                        Row(
+                            modifier = Modifier.padding(top = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = strings.vehicleAgeText(vehicleAgeInfo.years, vehicleAgeInfo.months),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ageColor,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            StatusPillBadge(
+                                text = strings.vehicleAgeCategoryLabel(vehicleAgeInfo.category),
+                                accentColor = ageColor
+                            )
+                        }
+                    }
                 }
                 Spacer(Modifier.size(8.dp))
                 Row(
@@ -572,6 +598,23 @@ fun DashboardScreen(
             onToggleExpand = { serviceInfoExpanded = !serviceInfoExpanded }
         ) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+            val regAgeInfo = remember(activeVehicle.registrationDateMillis) {
+                activeVehicle.computeAgeInfo()
+            }
+            InfoDetailRow(
+                label = strings.registrationDateRow,
+                value = if (activeVehicle.registrationDateMillis != null && regAgeInfo != null) {
+                    "${FormatUtils.formatDate(activeVehicle.registrationDateMillis, lang)} (${strings.vehicleAgeText(regAgeInfo.years, regAgeInfo.months)})"
+                } else {
+                    strings.notSet
+                },
+                valueColor = if (regAgeInfo != null) {
+                    vehicleAgeAccentColor(regAgeInfo.category)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
             InfoDetailRow(
                 label = strings.currentOdometerLabel.replace(" (km)", ""),
                 value = FormatUtils.formatKm(activeVehicle.currentOdometer)
@@ -1084,4 +1127,11 @@ private fun MonthlyBarChart(data: List<MonthlySpend>) {
             }
         }
     }
+}
+
+private fun vehicleAgeAccentColor(category: VehicleAgeCategory): Color = when (category) {
+    VehicleAgeCategory.NEW -> SemanticSuccess
+    VehicleAgeCategory.MID_AGE -> AccentPrimary
+    VehicleAgeCategory.OLDER -> SemanticWarning
+    VehicleAgeCategory.CLASSIC -> ClassicViolet
 }

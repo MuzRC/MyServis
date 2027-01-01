@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.muzrc.myservis.data.local.VehicleAgeCategory
 import com.muzrc.myservis.data.local.VehicleEntity
 import com.muzrc.myservis.ui.MainViewModel
 import com.muzrc.myservis.ui.components.CompactStepperRow
@@ -73,7 +74,10 @@ import com.muzrc.myservis.ui.i18n.LocalAppStrings
 import com.muzrc.myservis.ui.theme.AccentPrimary
 import com.muzrc.myservis.ui.theme.AmoledBlack
 import com.muzrc.myservis.ui.theme.SemanticDanger
+import androidx.compose.ui.graphics.Color
+import com.muzrc.myservis.ui.theme.ClassicViolet
 import com.muzrc.myservis.ui.theme.SemanticSuccess
+import com.muzrc.myservis.ui.theme.SemanticWarning
 import java.util.Locale
 
 private fun canonicalVehicleType(raw: String?): String = when (raw?.trim()?.lowercase(Locale.US)) {
@@ -188,6 +192,28 @@ fun VehiclesScreen(
                                             accentColor = SemanticSuccess
                                         )
                                     }
+                                    val ageInfo = remember(v.registrationDateMillis) { v.computeAgeInfo() }
+                                    if (ageInfo != null) {
+                                        val ageColor = vehicleAgeColor(ageInfo.category)
+                                        Row(
+                                            modifier = Modifier.padding(top = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = strings.vehicleAgeText(ageInfo.years, ageInfo.months),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = ageColor,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                            StatusPillBadge(
+                                                text = strings.vehicleAgeCategoryLabel(ageInfo.category),
+                                                accentColor = ageColor
+                                            )
+                                        }
+                                    }
                                 }
                             }
                             Row {
@@ -278,6 +304,7 @@ fun VehicleFormDialog(
     var name by remember(editingVehicle?.id) { mutableStateOf(editingVehicle?.name ?: "") }
     var plate by remember(editingVehicle?.id) { mutableStateOf(editingVehicle?.plateNumber ?: "") }
     var type by remember(editingVehicle?.id) { mutableStateOf(canonicalVehicleType(editingVehicle?.vehicleType)) }
+    var registrationDateMillis by remember(editingVehicle?.id) { mutableStateOf(editingVehicle?.registrationDateMillis) }
 
     val categoryRows = remember {
         listOf(
@@ -415,6 +442,13 @@ fun VehicleFormDialog(
                     }
                 }
 
+                DatePickerField(
+                    label = strings.registrationDateLabel,
+                    selectedMillis = registrationDateMillis,
+                    onDateSelected = { registrationDateMillis = it },
+                    allowClear = true
+                )
+
                 Spacer(Modifier.height(4.dp))
 
                 Row(
@@ -439,6 +473,7 @@ fun VehicleFormDialog(
                                 currentOdometer = editingVehicle?.currentOdometer ?: 0,
                                 defaultIntervalMonths = editingVehicle?.defaultIntervalMonths ?: 6,
                                 defaultIntervalKm = editingVehicle?.defaultIntervalKm ?: 10000,
+                                registrationDateMillis = registrationDateMillis,
                                 roadtaxExpiryMillis = editingVehicle?.roadtaxExpiryMillis,
                                 insuranceExpiryMillis = editingVehicle?.insuranceExpiryMillis,
                                 roadtaxSnoozedUntilMillis = editingVehicle?.roadtaxSnoozedUntilMillis,
@@ -473,6 +508,9 @@ fun VehicleServiceInfoDialog(
     }
     var intervalKm by remember(vehicle.id, vehicle.defaultIntervalKm) {
         mutableIntStateOf(vehicle.defaultIntervalKm.coerceIn(1000, 100000))
+    }
+    var registrationDateMillis by remember(vehicle.id, vehicle.registrationDateMillis) {
+        mutableStateOf(vehicle.registrationDateMillis)
     }
     var roadtaxMillis by remember(vehicle.id, vehicle.roadtaxExpiryMillis) {
         mutableStateOf(vehicle.roadtaxExpiryMillis)
@@ -579,6 +617,13 @@ fun VehicleServiceInfoDialog(
                     )
                 }
 
+                DatePickerField(
+                    label = strings.registrationDateLabel,
+                    selectedMillis = registrationDateMillis,
+                    onDateSelected = { registrationDateMillis = it },
+                    allowClear = true
+                )
+
                 Text(
                     text = strings.docRemindersTitle,
                     style = MaterialTheme.typography.labelMedium,
@@ -618,6 +663,7 @@ fun VehicleServiceInfoDialog(
                                 currentOdometer = odometer.toIntOrNull() ?: 0,
                                 defaultIntervalMonths = intervalMonths.coerceAtLeast(1),
                                 defaultIntervalKm = intervalKm.coerceAtLeast(500),
+                                registrationDateMillis = registrationDateMillis,
                                 roadtaxExpiryMillis = roadtaxMillis,
                                 insuranceExpiryMillis = insuranceMillis,
                                 roadtaxSnoozedUntilMillis = if (roadtaxMillis != vehicle.roadtaxExpiryMillis || clearNotifId != null) null else vehicle.roadtaxSnoozedUntilMillis,
@@ -632,4 +678,11 @@ fun VehicleServiceInfoDialog(
             }
         }
     }
+}
+
+private fun vehicleAgeColor(category: VehicleAgeCategory): Color = when (category) {
+    VehicleAgeCategory.NEW -> SemanticSuccess
+    VehicleAgeCategory.MID_AGE -> AccentPrimary
+    VehicleAgeCategory.OLDER -> SemanticWarning
+    VehicleAgeCategory.CLASSIC -> ClassicViolet
 }
