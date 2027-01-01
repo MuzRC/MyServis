@@ -3,6 +3,8 @@ package com.muzrc.myservis.ui.dashboard
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,12 +32,10 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,23 +61,24 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.muzrc.myservis.data.local.ServiceCategory
 import com.muzrc.myservis.data.local.VehicleEntity
+import com.muzrc.myservis.data.prefs.AppLanguage
 import com.muzrc.myservis.ui.MainViewModel
 import com.muzrc.myservis.ui.MonthlySpend
+import com.muzrc.myservis.ui.components.CollapsibleTonalCard
 import com.muzrc.myservis.ui.components.FormatUtils
-import com.muzrc.myservis.ui.components.ModernCard
+import com.muzrc.myservis.ui.components.GradientActionButton
+import com.muzrc.myservis.ui.components.InfoHelpIconButton
 import com.muzrc.myservis.ui.components.ModernOutlinedButton
-import com.muzrc.myservis.ui.components.ModernPrimaryButton
 import com.muzrc.myservis.ui.components.SectionHeader
+import com.muzrc.myservis.ui.components.StatusPillBadge
+import com.muzrc.myservis.ui.components.TonalDarkCard
 import com.muzrc.myservis.ui.i18n.AppStrings
 import com.muzrc.myservis.ui.i18n.LocalAppLanguage
 import com.muzrc.myservis.ui.i18n.LocalAppStrings
-import com.muzrc.myservis.ui.theme.BrandBlue
-import com.muzrc.myservis.ui.theme.BrandTeal
-import com.muzrc.myservis.ui.theme.DangerRed
-import com.muzrc.myservis.ui.theme.HeroOverdueEnd
-import com.muzrc.myservis.ui.theme.HeroOverdueStart
-import com.muzrc.myservis.ui.theme.OkGreen
-import com.muzrc.myservis.ui.theme.WarnAmber
+import com.muzrc.myservis.ui.theme.AccentPrimary
+import com.muzrc.myservis.ui.theme.SemanticDanger
+import com.muzrc.myservis.ui.theme.SemanticSuccess
+import com.muzrc.myservis.ui.theme.SemanticWarning
 import java.util.Calendar
 import java.util.Locale
 
@@ -107,41 +108,47 @@ fun DashboardScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(16.dp),
             contentAlignment = Alignment.Center
         ) {
-            ModernCard(contentPadding = PaddingValues(24.dp), verticalSpacing = 12) {
+            TonalDarkCard(
+                accentColor = AccentPrimary,
+                contentPadding = PaddingValues(22.dp),
+                verticalSpacing = 14.dp
+            ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(AccentPrimary.copy(alpha = 0.14f))
+                            .border(1.dp, AccentPrimary.copy(alpha = 0.40f), RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             Icons.Rounded.DirectionsCar,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .padding(16.dp)
-                                .size(40.dp)
+                            tint = AccentPrimary,
+                            modifier = Modifier.size(34.dp)
                         )
                     }
                     Text(
-                        strings.vehicleEmptyTitle,
+                        text = strings.vehicleEmptyTitle,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        strings.vehicleEmptyDescHome,
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = strings.vehicleEmptyDescHome,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
-                    ModernPrimaryButton(
+                    GradientActionButton(
                         text = strings.addVehicleButton,
                         icon = Icons.Rounded.Add,
                         onClick = onAddVehicle,
@@ -200,237 +207,274 @@ fun DashboardScreen(
             .take(5)
     }
 
+    // Status calculations for glanceable badges & progressive disclosure
+    val daysLeft = nextReminderRecord?.nextServiceDateMillis?.let { FormatUtils.daysUntil(it) }
+    val kmLeft = nextReminderRecord?.nextServiceOdometerKm?.let { it - activeVehicle.currentOdometer }
+    val isOverdue = (daysLeft != null && daysLeft < 0) || (kmLeft != null && kmLeft <= 0)
+    val isDueSoon = !isOverdue && ((daysLeft != null && daysLeft <= 14) || (kmLeft != null && kmLeft <= 500))
+
+    val heroAccent = when {
+        isOverdue -> SemanticDanger
+        isDueSoon -> SemanticWarning
+        nextReminderRecord != null -> AccentPrimary
+        else -> MaterialTheme.colorScheme.primary
+    }
+
+    val heroBadgeText = when {
+        nextReminderRecord == null -> strings.badgeNoSchedule
+        isOverdue -> strings.badgeOverdue
+        isDueSoon -> strings.badgeDueSoon
+        else -> strings.badgeActive
+    }
+
+    val docAlerts = remember(activeVehicle, lang, strings) {
+        buildList {
+            activeVehicle.roadtaxExpiryMillis?.let { exp ->
+                val d = FormatUtils.daysUntil(exp)
+                if (d <= 30) add(strings.docAlertItem(strings.roadtaxWord, d, FormatUtils.formatShortDate(exp, lang)))
+            }
+            activeVehicle.insuranceExpiryMillis?.let { exp ->
+                val d = FormatUtils.daysUntil(exp)
+                if (d <= 30) add(strings.docAlertItem(strings.insuranceWord, d, FormatUtils.formatShortDate(exp, lang)))
+            }
+        }
+    }
+    val docsCompleteAndSafe = activeVehicle.currentOdometer > 0 &&
+        activeVehicle.roadtaxExpiryMillis != null &&
+        activeVehicle.insuranceExpiryMillis != null &&
+        docAlerts.isEmpty()
+
+    val hasUrgentHealth = healthList.any { it.lastDateMillis != null && it.healthFraction <= 0.35f }
+    val trackedHealthCount = healthList.count { it.lastDateMillis != null }
+
+    // Progressive disclosure states keyed by activeVehicle.id
+    var serviceInfoExpanded by remember(activeVehicle.id, docsCompleteAndSafe) {
+        mutableStateOf(!docsCompleteAndSafe)
+    }
+    var healthExpanded by remember(activeVehicle.id, hasUrgentHealth) {
+        mutableStateOf(hasUrgentHealth || trackedHealthCount > 0)
+    }
+    var analyticsExpanded by remember(activeVehicle.id) {
+        mutableStateOf(vehicleRecords.isNotEmpty())
+    }
+    var manageExpanded by remember(activeVehicle.id) {
+        mutableStateOf(false)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // HERO CARD
-        val daysLeft = nextReminderRecord?.nextServiceDateMillis?.let { FormatUtils.daysUntil(it) }
-        val kmLeft = nextReminderRecord?.nextServiceOdometerKm?.let { it - activeVehicle.currentOdometer }
-        val isOverdue = (daysLeft != null && daysLeft < 0) || (kmLeft != null && kmLeft <= 0)
-        val isDueSoon = !isOverdue && ((daysLeft != null && daysLeft <= 14) || (kmLeft != null && kmLeft <= 500))
-
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-            color = Color.Transparent,
-            modifier = Modifier.fillMaxWidth()
+        // 1. HERO STATUS CARD (Glanceable + Thumb-Friendly Primary Actions)
+        TonalDarkCard(
+            accentColor = heroAccent,
+            cornerRadius = 18.dp,
+            contentPadding = PaddingValues(16.dp),
+            verticalSpacing = 12.dp
         ) {
-            Box(
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = activeVehicle.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${activeVehicle.plateNumber} • ${strings.vehicleTypeLabel(activeVehicle.vehicleType)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.size(8.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(AccentPrimary.copy(alpha = 0.14f))
+                        .border(1.dp, AccentPrimary.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
+                        .clickable { showOdoDialog = true }
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Speed,
+                        contentDescription = null,
+                        tint = AccentPrimary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = FormatUtils.formatKm(activeVehicle.currentOdometer),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = strings.edit,
+                        tint = AccentPrimary,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+            }
+
+            // Next Service Status Inner Tonal Strip
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                if (isOverdue) HeroOverdueStart else BrandBlue,
-                                if (isOverdue) HeroOverdueEnd else BrandTeal
-                            )
-                        )
-                    )
-                    .padding(18.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = activeVehicle.name,
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${activeVehicle.plateNumber} • ${strings.vehicleTypeLabel(activeVehicle.vehicleType)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.85f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Surface(
-                            color = Color.White.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
-                            shape = RoundedCornerShape(12.dp),
-                            onClick = { showOdoDialog = true }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(Icons.Rounded.Speed, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-                                Text(
-                                    text = FormatUtils.formatKm(activeVehicle.currentOdometer),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                Icon(Icons.Rounded.Edit, contentDescription = strings.edit, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(13.dp))
-                            }
-                        }
-                    }
-
-                    // Status Servis Seterusnya
-                    Surface(
-                        color = Color.Black.copy(alpha = 0.22f),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            val badgeLabel = when {
-                                nextReminderRecord == null -> strings.noActiveSchedule
-                                isOverdue -> strings.overdueWarning
-                                isDueSoon -> strings.dueSoonWarning
-                                else -> strings.nextServiceScheduled
-                            }
-                            Text(
-                                text = badgeLabel,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isOverdue || isDueSoon) Color(0xFFFDE68A) else Color.White
-                            )
-                            if (nextReminderRecord != null) {
-                                val datePart = nextReminderRecord.nextServiceDateMillis?.let {
-                                    "${FormatUtils.formatDate(it, lang)} (${strings.daysStatus(daysLeft!!)})"
-                                } ?: "-"
-                                val kmPart = nextReminderRecord.nextServiceOdometerKm?.let {
-                                    "${FormatUtils.formatKm(it)} (${strings.kmStatus(kmLeft!!)})"
-                                } ?: "-"
-                                Text(
-                                    "${strings.datePrefix}: $datePart",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.92f)
-                                )
-                                Text(
-                                    "${strings.targetOdoPrefix}: $kmPart",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.92f)
-                                )
-                            }
-                        }
-                    }
-
-                    // Peringatan Roadtax & Insurans jika hampir tamat
-                    val docAlerts = buildList {
-                        activeVehicle.roadtaxExpiryMillis?.let { exp ->
-                            val d = FormatUtils.daysUntil(exp)
-                            if (d <= 30) add(strings.docAlertItem(strings.roadtaxWord, d, FormatUtils.formatShortDate(exp, lang)))
-                        }
-                        activeVehicle.insuranceExpiryMillis?.let { exp ->
-                            val d = FormatUtils.daysUntil(exp)
-                            if (d <= 30) add(strings.docAlertItem(strings.insuranceWord, d, FormatUtils.formatShortDate(exp, lang)))
-                        }
-                    }
-                    if (docAlerts.isNotEmpty()) {
-                        Surface(
-                            color = Color(0xFFFDE047).copy(alpha = 0.16f),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.Rounded.Warning, contentDescription = null, tint = Color(0xFFFDE047), modifier = Modifier.size(16.dp))
-                                Text(
-                                    docAlerts.joinToString(" | "),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFFEF08A)
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ModernPrimaryButton(
-                            text = strings.addServiceBtn,
-                            icon = Icons.Rounded.Add,
-                            onClick = { onAddRecordForVehicle(activeVehicle.id) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = if (isOverdue) HeroOverdueStart else BrandBlue
-                            ),
-                            modifier = Modifier.weight(1f)
-                        )
-                        ModernOutlinedButton(
-                            text = strings.infoAndDocsBtn,
-                            icon = Icons.Rounded.Tune,
-                            onClick = { onEditVehicleServiceInfo(activeVehicle) },
-                            contentColor = Color.White,
-                            borderColor = Color.White.copy(alpha = 0.65f),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = when {
+                            nextReminderRecord == null -> strings.noActiveSchedule
+                            isOverdue -> strings.overdueWarning
+                            isDueSoon -> strings.dueSoonWarning
+                            else -> strings.nextServiceScheduled
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isOverdue || isDueSoon) heroAccent else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    StatusPillBadge(
+                        text = heroBadgeText,
+                        accentColor = if (nextReminderRecord == null) MaterialTheme.colorScheme.onSurfaceVariant else heroAccent,
+                        pulsing = isOverdue || isDueSoon
+                    )
                 }
+
+                if (nextReminderRecord != null) {
+                    val datePart = nextReminderRecord.nextServiceDateMillis?.let {
+                        "${FormatUtils.formatDate(it, lang)} (${strings.daysStatus(daysLeft!!)})"
+                    } ?: "-"
+                    val kmPart = nextReminderRecord.nextServiceOdometerKm?.let {
+                        "${FormatUtils.formatKm(it)} (${strings.kmStatus(kmLeft!!)})"
+                    } ?: "-"
+
+                    InfoDetailRow(label = strings.datePrefix, value = datePart)
+                    InfoDetailRow(label = strings.targetOdoPrefix, value = kmPart)
+                }
+            }
+
+            // Urgent Document Alert Strip (Roadtax / Insurance <= 30 days)
+            if (docAlerts.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(SemanticWarning.copy(alpha = 0.14f))
+                        .border(1.dp, SemanticWarning.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .clickable { onEditVehicleServiceInfo(activeVehicle) }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Warning,
+                        contentDescription = null,
+                        tint = SemanticWarning,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = docAlerts.joinToString(" • "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SemanticWarning,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            // Thumb-Friendly Action Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                GradientActionButton(
+                    text = strings.addServiceBtn,
+                    icon = Icons.Rounded.Add,
+                    onClick = { onAddRecordForVehicle(activeVehicle.id) },
+                    modifier = Modifier.weight(1f)
+                )
+                ModernOutlinedButton(
+                    text = strings.infoAndDocsBtn,
+                    icon = Icons.Rounded.Tune,
+                    onClick = { onEditVehicleServiceInfo(activeVehicle) },
+                    contentColor = AccentPrimary,
+                    borderColor = AccentPrimary.copy(alpha = 0.45f),
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
-        // INFO SERVIS & DOKUMEN KENDERAAN
-        ModernCard(verticalSpacing = 10) {
-            SectionHeader(
-                title = strings.serviceInfoSectionTitle,
-                trailing = {
-                    TextButton(
-                        onClick = { onEditVehicleServiceInfo(activeVehicle) },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.size(4.dp))
-                        Text(strings.update, maxLines = 1, softWrap = false)
-                    }
-                }
-            )
-
-            InfoDetailRow(
-                label = strings.currentOdometerLabel.replace(" (km)", ""),
-                value = FormatUtils.formatKm(activeVehicle.currentOdometer)
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-            InfoDetailRow(
-                label = strings.defaultIntervalLabel,
-                value = strings.intervalValue(activeVehicle.defaultIntervalMonths, FormatUtils.formatKm(activeVehicle.defaultIntervalKm))
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-            InfoDetailRow(
-                label = strings.roadtaxExpiryRow,
-                value = formatExpiryLabel(activeVehicle.roadtaxExpiryMillis, strings, lang),
-                valueColor = expiryStatusColor(activeVehicle.roadtaxExpiryMillis)
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-            InfoDetailRow(
-                label = strings.insuranceExpiryRow,
-                value = formatExpiryLabel(activeVehicle.insuranceExpiryMillis, strings, lang),
-                valueColor = expiryStatusColor(activeVehicle.insuranceExpiryMillis)
-            )
-        }
-
-        // RINGKASAN KOS & RM/KM
+        // 2. COMPACT COST SUMMARY ROW (Year / All-Time / Cost per km with '?')
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            StatCard(strings.costYearLabel(thisYear), FormatUtils.formatRm(yearCost), Modifier.weight(1f))
-            StatCard(strings.totalAllLabel, FormatUtils.formatRm(totalCost), Modifier.weight(1f))
-            StatCard(strings.costPerKmLabel, String.format(Locale.US, "RM %.2f", costPerKm), Modifier.weight(1f))
+            StatCard(
+                label = strings.costYearLabel(thisYear),
+                value = FormatUtils.formatRm(yearCost),
+                accentColor = AccentPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            StatCard(
+                label = strings.totalAllLabel,
+                value = FormatUtils.formatRm(totalCost),
+                accentColor = SemanticSuccess,
+                modifier = Modifier.weight(1f)
+            )
+            StatCard(
+                label = strings.costPerKmLabel,
+                value = String.format(Locale.US, "RM %.2f", costPerKm),
+                accentColor = null,
+                helpTitle = strings.helpCostPerKmTitle,
+                helpBody = strings.helpCostPerKmBody,
+                modifier = Modifier.weight(1f)
+            )
         }
 
-        // PECAHAN HARGA PART VS KOS UPAH
-        ModernCard(verticalSpacing = 11) {
-            SectionHeader(title = strings.partsVsLaborTitle)
+        // 3. PARTS VS LABOR SPEND CARD
+        TonalDarkCard(
+            accentColor = if (splitTotalCost > 0.0) AccentPrimary else null,
+            contentPadding = PaddingValues(15.dp),
+            verticalSpacing = 10.dp
+        ) {
+            SectionHeader(
+                title = strings.partsVsLaborTitle,
+                trailing = {
+                    InfoHelpIconButton(
+                        title = strings.helpPartsVsLaborTitle,
+                        body = strings.helpPartsVsLaborBody
+                    )
+                }
+            )
 
             val partsPct = if (splitTotalCost > 0.0) {
                 ((totalPartsCost / splitTotalCost) * 100.0).toInt().coerceIn(0, 100)
@@ -445,14 +489,14 @@ fun DashboardScreen(
                     label = strings.partsLabel,
                     amount = FormatUtils.formatRm(totalPartsCost),
                     percentText = if (splitTotalCost > 0.0) "$partsPct%" else null,
-                    accentColor = MaterialTheme.colorScheme.primary,
+                    accentColor = AccentPrimary,
                     modifier = Modifier.weight(1f)
                 )
                 CostSplitBox(
                     label = strings.laborLabel,
                     amount = FormatUtils.formatRm(totalLaborCost),
                     percentText = if (splitTotalCost > 0.0) "$laborPct%" else null,
-                    accentColor = MaterialTheme.colorScheme.secondary,
+                    accentColor = SemanticSuccess,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -464,7 +508,7 @@ fun DashboardScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(10.dp)
+                        .height(9.dp)
                         .clip(RoundedCornerShape(50))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
@@ -473,7 +517,7 @@ fun DashboardScreen(
                             modifier = Modifier
                                 .weight(partsRatio)
                                 .fillMaxHeight()
-                                .background(MaterialTheme.colorScheme.primary)
+                                .background(AccentPrimary)
                         )
                     }
                     if (laborRatio > 0f) {
@@ -481,20 +525,20 @@ fun DashboardScreen(
                             modifier = Modifier
                                 .weight(laborRatio)
                                 .fillMaxHeight()
-                                .background(MaterialTheme.colorScheme.secondary)
+                                .background(SemanticSuccess)
                         )
                     }
                 }
             } else {
                 Text(
-                    strings.partsLaborEmptyHint,
+                    text = strings.partsLaborEmptyHint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             if (unsplitLegacyCost > 0.005) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
                 InfoDetailRow(
                     label = strings.unsplitLegacyLabel,
                     value = FormatUtils.formatRm(unsplitLegacyCost),
@@ -503,23 +547,90 @@ fun DashboardScreen(
             }
         }
 
-        // GRAF PERBELANJAAN 6 BULAN
-        ModernCard(verticalSpacing = 12) {
-            SectionHeader(title = strings.last6MonthsSpendTitle)
-            MonthlyBarChart(data = monthlySpend)
+        // 4. SERVICE INFO & DOCUMENTS (Auto-collapses when complete & no alerts)
+        val docBadgeColor = when {
+            docAlerts.isNotEmpty() -> SemanticWarning
+            docsCompleteAndSafe -> SemanticSuccess
+            else -> AccentPrimary
+        }
+        val docBadgeText = when {
+            docAlerts.isNotEmpty() -> strings.badgeDueSoon
+            docsCompleteAndSafe -> strings.badgeComplete
+            else -> strings.badgePending
+        }
+        CollapsibleTonalCard(
+            title = strings.serviceInfoSectionTitle,
+            subtitle = strings.intervalValue(
+                activeVehicle.defaultIntervalMonths,
+                FormatUtils.formatKm(activeVehicle.defaultIntervalKm)
+            ),
+            badgeText = docBadgeText,
+            badgeColor = docBadgeColor,
+            badgePulsing = docAlerts.isNotEmpty(),
+            accentColor = if (docAlerts.isNotEmpty()) SemanticWarning else null,
+            expanded = serviceInfoExpanded,
+            onToggleExpand = { serviceInfoExpanded = !serviceInfoExpanded }
+        ) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+            InfoDetailRow(
+                label = strings.currentOdometerLabel.replace(" (km)", ""),
+                value = FormatUtils.formatKm(activeVehicle.currentOdometer)
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+            InfoDetailRow(
+                label = strings.defaultIntervalLabel,
+                value = strings.intervalValue(
+                    activeVehicle.defaultIntervalMonths,
+                    FormatUtils.formatKm(activeVehicle.defaultIntervalKm)
+                )
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+            InfoDetailRow(
+                label = strings.roadtaxExpiryRow,
+                value = formatExpiryLabel(activeVehicle.roadtaxExpiryMillis, strings, lang),
+                valueColor = expiryStatusColor(activeVehicle.roadtaxExpiryMillis)
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+            InfoDetailRow(
+                label = strings.insuranceExpiryRow,
+                value = formatExpiryLabel(activeVehicle.insuranceExpiryMillis, strings, lang),
+                valueColor = expiryStatusColor(activeVehicle.insuranceExpiryMillis)
+            )
+            ModernOutlinedButton(
+                text = strings.update,
+                icon = Icons.Rounded.Edit,
+                onClick = { onEditVehicleServiceInfo(activeVehicle) },
+                contentColor = AccentPrimary,
+                borderColor = AccentPrimary.copy(alpha = 0.45f),
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
-        // PENJEJAK JANGKA HAYAT KOMPONEN (Health Bar)
-        ModernCard(verticalSpacing = 12) {
-            SectionHeader(title = strings.componentHealthTitle)
+        // 5. COMPONENT HEALTH (Collapsible with '?' Tooltip)
+        CollapsibleTonalCard(
+            title = strings.componentHealthTitle,
+            badgeText = if (hasUrgentHealth) {
+                strings.badgeDueSoon
+            } else {
+                strings.permissionsRatioBadge(trackedHealthCount, healthList.size)
+            },
+            badgeColor = if (hasUrgentHealth) SemanticWarning else SemanticSuccess,
+            badgePulsing = hasUrgentHealth,
+            accentColor = if (hasUrgentHealth) SemanticWarning else null,
+            helpTitle = strings.helpComponentHealthTitle,
+            helpBody = strings.helpComponentHealthBody,
+            expanded = healthExpanded,
+            onToggleExpand = { healthExpanded = !healthExpanded }
+        ) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
             healthList.forEach { item ->
                 val barColor = when {
                     item.lastDateMillis == null -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
-                    item.healthFraction <= 0.2f -> DangerRed
-                    item.healthFraction <= 0.45f -> WarnAmber
-                    else -> OkGreen
+                    item.healthFraction <= 0.2f -> SemanticDanger
+                    item.healthFraction <= 0.45f -> SemanticWarning
+                    else -> SemanticSuccess
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -530,13 +641,15 @@ fun DashboardScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
+                        Spacer(Modifier.size(8.dp))
                         Text(
                             text = item.statusText,
                             style = MaterialTheme.typography.labelSmall,
                             color = if (item.lastDateMillis != null && item.healthFraction <= 0.2f) {
-                                DangerRed
+                                SemanticDanger
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
@@ -547,16 +660,38 @@ fun DashboardScreen(
                     ModernProgressBar(
                         progress = if (item.lastDateMillis == null) 0f else item.healthFraction,
                         fillColor = barColor,
-                        height = 8.dp
+                        height = 7.dp
                     )
                 }
             }
         }
 
-        // PECAHAN KOS MENGIKUT KATEGORI
-        if (categoryBreakdown.isNotEmpty()) {
-            ModernCard(verticalSpacing = 10) {
-                SectionHeader(title = strings.costByCategoryTitle)
+        // 6. GROUPED ANALYTICS & TRENDS CARD (6-Month Chart + Category Breakdown)
+        CollapsibleTonalCard(
+            title = strings.analyticsTitle,
+            subtitle = strings.last6MonthsSpendTitle,
+            badgeText = FormatUtils.formatRm(totalCost),
+            badgeColor = AccentPrimary,
+            expanded = analyticsExpanded,
+            onToggleExpand = { analyticsExpanded = !analyticsExpanded }
+        ) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+            Text(
+                text = strings.last6MonthsSpendTitle,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            MonthlyBarChart(data = monthlySpend)
+
+            if (categoryBreakdown.isNotEmpty()) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+                Text(
+                    text = strings.costByCategoryTitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 categoryBreakdown.forEach { (cat, amount) ->
                     val ratio = if (totalCost > 0) (amount / totalCost).toFloat().coerceIn(0f, 1f) else 0f
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -564,12 +699,21 @@ fun DashboardScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(cat.localizedLabel(lang), style = MaterialTheme.typography.bodyMedium)
-                            Text(FormatUtils.formatRm(amount), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = cat.localizedLabel(lang),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = FormatUtils.formatRm(amount),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = AccentPrimary
+                            )
                         }
                         ModernProgressBar(
                             progress = ratio,
-                            fillColor = MaterialTheme.colorScheme.primary,
+                            fillColor = AccentPrimary,
                             height = 6.dp
                         )
                     }
@@ -577,15 +721,14 @@ fun DashboardScreen(
             }
         }
 
-        // URUS KENDERAAN & EKSPORT PDF
-        ModernCard(verticalSpacing = 12) {
-            SectionHeader(title = strings.manageVehicleTitle)
-            Text(
-                strings.totalServiceRecords(vehicleRecords.size, FormatUtils.formatRm(totalCost)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
+        // 7. MANAGE VEHICLE & PDF REPORTS (Auto-collapsed compact bar)
+        CollapsibleTonalCard(
+            title = strings.manageVehicleTitle,
+            subtitle = strings.totalServiceRecords(vehicleRecords.size, FormatUtils.formatRm(totalCost)),
+            expanded = manageExpanded,
+            onToggleExpand = { manageExpanded = !manageExpanded }
+        ) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
             ModernOutlinedButton(
                 text = strings.exportPdfBtn,
                 icon = Icons.Rounded.PictureAsPdf,
@@ -599,9 +742,10 @@ fun DashboardScreen(
                         )
                     }
                 },
+                contentColor = AccentPrimary,
+                borderColor = AccentPrimary.copy(alpha = 0.45f),
                 modifier = Modifier.fillMaxWidth()
             )
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -616,8 +760,8 @@ fun DashboardScreen(
                     text = strings.delete,
                     icon = Icons.Rounded.Delete,
                     onClick = { showDeleteDialog = true },
-                    contentColor = MaterialTheme.colorScheme.error,
-                    borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.55f),
+                    contentColor = SemanticDanger,
+                    borderColor = SemanticDanger.copy(alpha = 0.50f),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -632,6 +776,7 @@ fun DashboardScreen(
         }
         AlertDialog(
             onDismissRequest = { showOdoDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(20.dp),
             title = { Text(strings.updateOdoDialogTitle, fontWeight = FontWeight.Bold) },
             text = {
@@ -653,7 +798,7 @@ fun DashboardScreen(
                         showOdoDialog = false
                     }
                 }) {
-                    Text(strings.save, fontWeight = FontWeight.Bold)
+                    Text(strings.save, color = AccentPrimary, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -665,6 +810,7 @@ fun DashboardScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(20.dp),
             title = { Text(strings.deleteVehicleTitle, fontWeight = FontWeight.Bold) },
             text = { Text(strings.deleteVehicleMessage(activeVehicle.name, activeVehicle.plateNumber)) },
@@ -673,7 +819,7 @@ fun DashboardScreen(
                     vm.deleteVehicle(activeVehicle)
                     showDeleteDialog = false
                 }) {
-                    Text(strings.delete, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(strings.delete, color = SemanticDanger, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -691,59 +837,72 @@ private fun CostSplitBox(
     accentColor: Color,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+    val shape = RoundedCornerShape(13.dp)
+    Column(
         modifier = modifier
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        accentColor.copy(alpha = 0.11f),
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+                    )
+                ),
+                shape
+            )
+            .border(
+                BorderStroke(
+                    1.dp,
+                    Brush.linearGradient(listOf(accentColor.copy(alpha = 0.42f), MaterialTheme.colorScheme.outline))
+                ),
+                shape
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(accentColor)
-                    )
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (percentText != null) {
-                    Text(
-                        text = percentText,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = accentColor,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(accentColor)
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Text(
-                text = amount,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (percentText != null) {
+                Text(
+                    text = percentText,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
+        Text(
+            text = amount,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -806,7 +965,7 @@ private fun InfoDetailRow(
 private fun formatExpiryLabel(
     millis: Long?,
     strings: AppStrings,
-    lang: com.muzrc.myservis.data.prefs.AppLanguage
+    lang: AppLanguage
 ): String {
     if (millis == null) return strings.notSet
     val d = FormatUtils.daysUntil(millis)
@@ -819,30 +978,50 @@ private fun expiryStatusColor(millis: Long?): Color {
     if (millis == null) return MaterialTheme.colorScheme.onSurfaceVariant
     val d = FormatUtils.daysUntil(millis)
     return when {
-        d < 0 -> DangerRed
-        d <= 30 -> WarnAmber
+        d < 0 -> SemanticDanger
+        d <= 30 -> SemanticWarning
         else -> MaterialTheme.colorScheme.onSurface
     }
 }
 
 @Composable
-private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
-    ModernCard(
+private fun StatCard(
+    label: String,
+    value: String,
+    accentColor: Color?,
+    modifier: Modifier = Modifier,
+    helpTitle: String? = null,
+    helpBody: String? = null
+) {
+    TonalDarkCard(
         modifier = modifier,
-        contentPadding = PaddingValues(12.dp),
-        verticalSpacing = 4
+        accentColor = accentColor,
+        cornerRadius = 14.dp,
+        contentPadding = PaddingValues(11.dp),
+        verticalSpacing = 5.dp
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (!helpTitle.isNullOrBlank() && !helpBody.isNullOrBlank()) {
+                InfoHelpIconButton(title = helpTitle, body = helpBody)
+            }
+        }
         Text(
             text = value,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
+            color = accentColor ?: MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -852,18 +1031,20 @@ private fun StatCard(label: String, value: String, modifier: Modifier = Modifier
 @Composable
 private fun MonthlyBarChart(data: List<MonthlySpend>) {
     val maxVal = (data.maxOfOrNull { it.totalRm } ?: 0.0).coerceAtLeast(10.0)
-    val barColor = MaterialTheme.colorScheme.primary
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val barBrush = remember {
+        Brush.verticalGradient(colors = listOf(AccentPrimary, SemanticSuccess))
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(116.dp)
+                .height(108.dp)
         ) {
             val count = data.size.coerceAtLeast(1)
             val slotWidth = size.width / count
-            val barWidth = (slotWidth * 0.44f).coerceAtMost(38f)
+            val barWidth = (slotWidth * 0.42f).coerceAtMost(36f)
             data.forEachIndexed { idx, item ->
                 val x = idx * slotWidth + (slotWidth - barWidth) / 2f
                 drawRoundRect(
@@ -875,7 +1056,7 @@ private fun MonthlyBarChart(data: List<MonthlySpend>) {
                 val h = ((item.totalRm / maxVal) * size.height).toFloat().coerceIn(0f, size.height)
                 if (h > 0f) {
                     drawRoundRect(
-                        color = barColor,
+                        brush = barBrush,
                         topLeft = Offset(x, size.height - h),
                         size = Size(barWidth, h),
                         cornerRadius = CornerRadius(12f, 12f)
@@ -887,11 +1068,18 @@ private fun MonthlyBarChart(data: List<MonthlySpend>) {
             data.forEach { item ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        if (item.totalRm > 0) "${item.totalRm.toInt()}" else "0",
+                        text = if (item.totalRm > 0) "${item.totalRm.toInt()}" else "0",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (item.totalRm > 0) AccentPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
-                    Text(item.label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = item.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
                 }
             }
         }

@@ -5,19 +5,23 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -31,10 +35,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -48,6 +52,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,7 +69,10 @@ import com.muzrc.myservis.ui.onboarding.OnboardingScreen
 import com.muzrc.myservis.ui.records.RecordsScreen
 import com.muzrc.myservis.ui.records.ServiceRecordFormDialog
 import com.muzrc.myservis.ui.settings.SettingsScreen
+import com.muzrc.myservis.ui.theme.AccentPrimary
+import com.muzrc.myservis.ui.theme.LocalIsDarkTheme
 import com.muzrc.myservis.ui.theme.MyServisTheme
+import com.muzrc.myservis.ui.theme.SemanticSuccess
 import com.muzrc.myservis.ui.vehicles.VehicleFormDialog
 import com.muzrc.myservis.ui.vehicles.VehicleServiceInfoDialog
 import com.muzrc.myservis.worker.ReminderNotificationHelper
@@ -213,15 +223,32 @@ private fun MyServisMainShell(vm: MainViewModel) {
                         titleContentColor = MaterialTheme.colorScheme.onBackground
                     ),
                     title = {
-                        Text(
-                            text = when (currentTab) {
-                                0 -> strings.topBarHome
-                                1 -> strings.topBarRecords
-                                else -> strings.topBarSettings
-                            },
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(AccentPrimary, SemanticSuccess)
+                                        )
+                                    )
+                            )
+                            Text(
+                                text = when (currentTab) {
+                                    0 -> strings.topBarHome
+                                    1 -> strings.topBarRecords
+                                    else -> strings.topBarSettings
+                                },
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 )
                 if ((currentTab == 0 || currentTab == 1) && vehicles.isNotEmpty()) {
@@ -238,7 +265,7 @@ private fun MyServisMainShell(vm: MainViewModel) {
                 } else {
                     HorizontalDivider(
                         thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
                     )
                 }
             }
@@ -248,25 +275,41 @@ private fun MyServisMainShell(vm: MainViewModel) {
             Column {
                 HorizontalDivider(
                     thickness = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    color = MaterialTheme.colorScheme.outline
                 )
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface,
                     tonalElevation = 0.dp
                 ) {
+                    val primaryAccent = MaterialTheme.colorScheme.primary
                     tabs.forEachIndexed { idx, tab ->
                         NavigationBarItem(
                             selected = currentTab == idx,
                             onClick = { currentTab = idx },
-                            icon = { Icon(tab.icon, contentDescription = tab.title) },
+                            icon = {
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = tab.title,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            },
                             label = {
                                 Text(
                                     text = tab.title,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (currentTab == idx) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                            }
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = primaryAccent,
+                                selectedTextColor = primaryAccent,
+                                indicatorColor = primaryAccent.copy(alpha = 0.15f),
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         )
                     }
                 }
@@ -340,7 +383,6 @@ private fun MyServisMainShell(vm: MainViewModel) {
             onDismiss = {
                 showRecordForm = false
                 if (recordFormNotifId != null) {
-                    // Jangan padam notifikasi jika pengguna tekan Batal; cuma kosongkan trigger dialog
                     vm.setPendingNotificationAction(null)
                 }
             }
@@ -382,6 +424,12 @@ private fun VehicleTopTabBar(
     onSelectVehicle: (Long) -> Unit,
     onAddVehicle: () -> Unit
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val accent = MaterialTheme.colorScheme.primary
+    val surface = MaterialTheme.colorScheme.surface
+    val outline = MaterialTheme.colorScheme.outline
+    val pillShape = RoundedCornerShape(14.dp)
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -393,101 +441,113 @@ private fun VehicleTopTabBar(
         ) {
             vehicles.forEach { v ->
                 val isSelected = v.id == activeVehicleId
-                Surface(
-                    onClick = { onSelectVehicle(v.id) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    },
-                    border = BorderStroke(
-                        width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        }
-                    ),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DirectionsCar,
-                            contentDescription = null,
-                            tint = if (isSelected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(17.dp)
+                val iconTint by animateColorAsState(
+                    targetValue = if (isSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(180),
+                    label = "veh_icon"
+                )
+                val titleColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                    animationSpec = tween(180),
+                    label = "veh_title"
+                )
+
+                val bgBrush = if (isSelected) {
+                    Brush.linearGradient(
+                        colors = listOf(
+                            accent.copy(alpha = if (isDark) 0.16f else 0.12f),
+                            surface
                         )
-                        Column {
-                            Text(
-                                text = v.name,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = v.plateNumber,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
+                    )
+                } else {
+                    Brush.verticalGradient(colors = listOf(surface, surface))
+                }
+
+                val borderBrush = if (isSelected) {
+                    Brush.linearGradient(
+                        colors = listOf(
+                            accent.copy(alpha = 0.65f),
+                            outline
+                        )
+                    )
+                } else {
+                    Brush.linearGradient(colors = listOf(outline, outline))
+                }
+
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(pillShape)
+                        .background(bgBrush, pillShape)
+                        .border(BorderStroke(1.dp, borderBrush), pillShape)
+                        .clickable { onSelectVehicle(v.id) }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DirectionsCar,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Column {
+                        Text(
+                            text = v.name,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                            color = titleColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = v.plateNumber,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }
 
-            Surface(
-                onClick = onAddVehicle,
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
-                modifier = Modifier.heightIn(min = 48.dp)
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(pillShape)
+                    .background(surface, pillShape)
+                    .border(
+                        BorderStroke(
+                            1.dp,
+                            Brush.linearGradient(colors = listOf(accent.copy(alpha = 0.55f), outline))
+                        ),
+                        pillShape
+                    )
+                    .clickable(onClick = onAddVehicle)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = addLabel,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = addLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = addLabel,
+                    tint = accent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = addLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accent,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
         HorizontalDivider(
             thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            color = outline.copy(alpha = 0.75f)
         )
     }
 }

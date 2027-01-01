@@ -3,13 +3,15 @@ PANDUAN HANDOFF AI — PROJEK MYSERVIS
 ================================================================================
 
 [ARAHAN TETAP — DILARANG DIPADAM]
-1. Jana kod penuh untuk fail yang perlu diperbaiki dan simpan ke dalam folder zip sekali dengan laluan fail.
+1. Jana kod penuh untuk fail yang perlu diperbaiki dan simpan ke dalam folder zip sekali dengan laluan fail yang tepat.
 2. Hanya bagi link download zip dalam chat dan jangan tunjuk kod. Fail panduan AI teks juga perlu dikemaskini setiap kali fail zip dijana.
-3. Jangan jana kod tanpa arahan.
+3. Jangan jana kod tanpa arahan daripada pengguna.
 4. Bagi arahan termux git pull, rebase dan git push supaya tiada error masa push fail melalui termux.
-5. Sentiasa semak fail yang diperlukan dan minta pengguna bagi fail jika tiada dengan memberikan arahan termux salin fail ke folder download telefon.
+5. Sentiasa semak fail yang diperlukan dan minta pengguna bagi fail jika tiada dengan memberikan arahan termux salin fail ke folder berasingan dalam folder download telefon (contohnya /sdcard/Download/semakan1/).
 6. Jika kerja jana fail terlalu panjang sentiasa guna cara jana berfasa dan maklumkan kepada pengguna, semasa kerja berfasa jangan jana fail dari fasa sebelumnya kecuali jika ada fail perlu diubah.
-7. Sentiasa rekod senarai kerja yang sdh dilaksanakan, yang sedang dilaksanakan dan yang dalam perancangan untuk dilaksanakan.
+7. Sentiasa rekod senarai kerja yang sudah dilaksanakan, yang sedang dilaksanakan dan yang dalam perancangan untuk dilaksanakan.
+8. Semak jika aplikasi mempunyai butang kemas kini manual (manual update) dalam aplikasi yang memuat turun kemas kini terus-menerus walaupun skrin dimatikan (screen off), memasang kemas kini secara automatik selepas muat turun selesai, dan mengelakkan aplikasi membeku (install freeze).
+9. Rekod struktur fail yang dijana, diubah, dipadam, atau ditambah.
 
 Arahan ini dilarang dipadam.
 
@@ -76,7 +78,8 @@ Arahan ini dilarang dipadam.
 │           └── res
 │               ├── drawable
 │               │   ├── ic_launcher_background.xml
-│               │   └── ic_launcher_foreground.xml
+│               │   ├── ic_launcher_foreground.xml
+│               │   └── ic_launcher_monochrome.xml
 │               ├── mipmap-anydpi-v26
 │               │   ├── ic_launcher.xml
 │               │   └── ic_launcher_round.xml
@@ -90,14 +93,27 @@ Arahan ini dilarang dipadam.
 ├── push.sh
 └── settings.gradle.kts
 
-32 directories, 41 files
+32 directories, 42 files
+
+================================================================================
+REKOD PERUBAHAN STRUKTUR FAIL (TERKINI)
+================================================================================
+[ROMBAKAN UI AMOLED DARK TONAL MINIMALISM — FASA 4 (LENGKAP)]
+- Ditambah:
+  * Tiada.
+- Diubah / Dijana Penuh:
+  * app/src/main/java/com/muzrc/myservis/updater/ApkDownloadService.kt
+  * app/src/main/java/com/muzrc/myservis/ui/settings/SettingsScreen.kt
+  * PANDUAN_HANDOFF_AI.txt
+- Dipadam:
+  * Tiada.
 
 ================================================================================
 REKOD STATUS KERJA
 ================================================================================
 
 [SUDAH DILAKSANAKAN]
-- Kemaskini PANDUAN_HANDOFF_AI.txt dengan struktur projek tetap, 7 arahan tetap, dan rekod status kerja.
+- Kemaskini PANDUAN_HANDOFF_AI.txt dengan struktur projek tetap, 9 arahan tetap, dan rekod status kerja.
 - Rombakan UI Pilihan B (Fasa 1 & Fasa 2):
   * Ringkaskan borang Tambah Kenderaan kepada 3 input asas (grid 2x2) & tambah VehicleServiceInfoDialog.
   * Bar tab kenderaan di bahagian atas ([ Kenderaan ] [ + Tambah ]) dengan 3 tab bawah (Utama, Rekod, Tetapan).
@@ -106,15 +122,26 @@ REKOD STATUS KERJA
   * Betulkan kiraan mileage seterusnya (kekal kosong jika odometer belum diisi), selaraskan selang mengikut kategori, dan tambah suis "Jadualkan Peringatan Seterusnya".
 - Naik Taraf Dwibahasa Penuh (Default English) & UI Moden (Fasa 1 - Fasa 4):
   * Suis bahasa English (lalai) / Bahasa Melayu di Settings, kamus dwibahasa penuh (AppStrings.kt), antaramuka kad/butang moden sama tinggi, notifikasi peringatan, worker, updater & eksport PDF/CSV dwibahasa.
-- Ciri Baharu: Kalkulator, Timing Belt & Belting, Asingkan Harga Part & Kos Upah — Fasa 1:
-  * ServiceModels.kt, AppDatabase.kt (v2 + MIGRATION_1_2), GeminiApiClient.kt, AppStrings.kt, dan ExportManager.kt.
-- Ciri Baharu: Kalkulator, Timing Belt & Belting, Asingkan Harga Part & Kos Upah — Fasa 2 (Lengkap):
-  * RecordsScreen.kt: Tambah dialog Kalkulator penuh (+, -, x, /, C, padam, =, Guna Jumlah) terus pada medan Harga Part, Kos Upah & Jumlah Kos; pisahkan input Harga Part (RM) & Kos Upah (RM) dengan kiraan jumlah automatik; tambah pemilih 9 sub-kategori Belting (Timing Belt, Kit, Fan/Serpentine, Aircond, Alternator, Power Steering, Bearing Tensioner/Idler, Water Pump & Oil Seal, CVT/V-Belt) yang auto-selaras dengan nota; paparkan pecahan Part & Upah pada kad senarai rekod.
-  * DashboardScreen.kt: Tambah kad "Parts vs Labor Spend / Harga Part vs Kos Upah" pada paparan utama dengan jumlah RM, peratusan, bar perbandingan dua warna, dan baki rekod lama belum dipecah jika ada.
+- Ciri Baharu: Kalkulator, Timing Belt & Belting, Asingkan Harga Part & Kos Upah — Fasa 1 & Fasa 2:
+  * ServiceModels.kt, AppDatabase.kt (v2 + MIGRATION_1_2), GeminiApiClient.kt, AppStrings.kt, ExportManager.kt, RecordsScreen.kt, dan DashboardScreen.kt.
+- Rombakan Gaya UI AMOLED Dark Tonal Minimalism & App Icon Baharu — Fasa 1 hingga Fasa 4 (SELESAI SEPENUHNYA):
+  * Fasa 1: App Icon adaptif AMOLED + lapisan monochrome Android 13+, themes.xml hitam pekat, PrefsManager lalai DARK, Theme.kt palet AMOLED penuh, 7 komponen UI Kit wajib + CollapsibleTonalCard dalam CommonComponents.kt, MainActivity.kt (bar kenderaan bertona & bar bawah 15% cyan), serta kamus dwibahasa tambahan dalam AppStrings.kt.
+  * Fasa 2: DashboardScreen.kt, VehiclesScreen.kt, dan OnboardingScreen.kt disusun semula ke AMOLED Dark Tonal dengan progressive disclosure, lencana berdenyut, CompactStepperRow & ikon '?' terapung.
+  * Fasa 3: RecordsScreen.kt disusun semula dengan SegmentedPillRow (Semua | Terkini | Arkib), tapisan tahun boleh lipat, kad pecahan Part/Upah dwi-warna, borang servis bertona AMOLED, 9 sub-kategori Belting dengan animasi expand/collapse, MinimalSwitchRow, serta dialog Kalkulator AMOLED.
+  * Fasa 4:
+    - SettingsScreen.kt: Dirapikan daripada 7 kad kepada 5 kad AMOLED berkelompok (Bahasa & Penampilan dalam 1 kad dengan SegmentedPillRow, Google AI Studio auto-lipat apabila sedia + '?' BYOK, Backup Lokal/Awan bertab SegmentedPillRow + '?' appDataFolder + MinimalSwitchRow Auto-Sync, Kemas Kini GitHub dengan lencana LIVE/UPDATE/LATEST + bar kemajuan gradasi + '?' Latar Belakang, dan Kebenaran & Peringatan dengan lencana nisbah langsung x/5).
+    - ApkDownloadService.kt (Semakan & Penambahbaikan Ciri Kemas Kini Manual):
+      * Muat turun atomik ke fail .part sebelum tukar nama ke .apk bersama semakan saiz penuh (elak APK rosak jika rangkaian terputus).
+      * Pengurusan PARTIAL_WAKE_LOCK + WifiLock + stopForeground/stopSelf dalam blok finally supaya muat turun berjalan berterusan walaupun skrin dimatikan (screen off) dan tidak bocor sumber.
+      * Mekanisme auto-pasang satu kali (one-shot compareAndSet) melalui main thread dengan semakan canRequestPackageInstalls() serta bendera FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TOP | FLAG_ACTIVITY_SINGLE_TOP bagi memastikan pemasangan automatik lancar tanpa masalah install freeze.
 
 [SEDANG DILAKSANAKAN]
-- Ciri Baharu (Kalkulator, Timing Belt/Belting & Pecahan Part/Upah) Fasa 2 telah dijana dalam pakej MyServis_BeltCalc_Fasa2.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak serta push ke GitHub bagi binaan APK penuh.
+- Rombakan UI AMOLED Dark Tonal Minimalism & App Icon Fasa 4 (fasa terakhir) telah dijana dalam pakej MyServis_AMOLED_Fasa4.zip (termasuk PANDUAN_HANDOFF_AI.txt terkini) dan sedia untuk diekstrak, push ke GitHub, dan dibina melalui GitHub Actions.
 
 [DALAM PERANCANGAN]
-- Ujian APK penuh pada telefon untuk mengesahkan Kalkulator, pilihan kategori/sub-kategori Timing Belt & Belting, pecahan Harga Part vs Kos Upah pada Dashboard & Rekod, serta migrasi DB v1 -> v2 tanpa kehilangan data.
-- Penambahbaikan lanjutan mengikut maklum balas selepas ujian.
+- Binaan APK penuh melalui GitHub Actions selepas kesemua Fasa 1–4 di-push ke GitHub.
+- Ujian lapangan pada telefon untuk mengesahkan:
+  * App Icon AMOLED baharu (termasuk themed icon Android 13+).
+  * Susun atur kad AMOLED pada semua tab (Utama, Rekod, Tetapan, Kenderaan & Onboarding).
+  * Ciri Kalkulator, 9 sub-kategori Timing Belt & Belting, serta pecahan Harga Part vs Kos Upah.
+  * Kemas kini manual dalam aplikasi (muat turun semasa skrin dimatikan, auto-install selesai muat turun, bebas install freeze).

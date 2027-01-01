@@ -54,9 +54,9 @@ class PrefsManager(context: Context) {
         get() = _appLanguage.value
 
     private fun loadThemeMode(): ThemeMode {
-        val raw = prefs.getString(KEY_THEME, ThemeMode.SYSTEM.name)
-        return runCatching { ThemeMode.valueOf(raw ?: ThemeMode.SYSTEM.name) }
-            .getOrDefault(ThemeMode.SYSTEM)
+        val raw = prefs.getString(KEY_THEME, ThemeMode.DARK.name)
+        return runCatching { ThemeMode.valueOf(raw ?: ThemeMode.DARK.name) }
+            .getOrDefault(ThemeMode.DARK)
     }
 
     fun setThemeMode(mode: ThemeMode) {

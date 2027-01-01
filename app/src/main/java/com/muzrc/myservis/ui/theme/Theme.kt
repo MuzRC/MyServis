@@ -1,5 +1,6 @@
 package com.muzrc.myservis.ui.theme
 
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -9,74 +10,104 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.muzrc.myservis.data.prefs.AppLanguage
 import com.muzrc.myservis.data.prefs.ThemeMode
 import com.muzrc.myservis.ui.i18n.AppStringsProvider
 import com.muzrc.myservis.ui.i18n.LocalAppLanguage
 import com.muzrc.myservis.ui.i18n.LocalAppStrings
 
-val BrandBlue = Color(0xFF0E4D92)
-val BrandBlueLight = Color(0xFF38BDF8)
-val BrandTeal = Color(0xFF0D9488)
-val HeroOverdueStart = Color(0xFF881337)
-val HeroOverdueEnd = Color(0xFFDC2626)
-val WarnAmber = Color(0xFFF59E0B)
-val DangerRed = Color(0xFFEF4444)
-val OkGreen = Color(0xFF22C55E)
+// AMOLED Dark Tonal Minimalism Universal Tokens
+val AmoledBlack = Color(0xFF000000)
+val AmoledSurface = Color(0xFF0D1117)
+val AmoledSurfaceVariant = Color(0xFF161B22)
+val AmoledOutline = Color(0xFF262C36)
+val AccentPrimary = Color(0xFF00E5FF)
+val SemanticSuccess = Color(0xFF00E676)
+val SemanticWarning = Color(0xFFFFAB00)
+val SemanticDanger = Color(0xFFFF5252)
+val TextPrimaryDark = Color(0xFFF0F6FC)
+val TextSecondaryDark = Color(0xFF8B949E)
+
+// Legacy compatibility tokens harmonized with AMOLED Tonal palette
+val BrandBlue = Color(0xFF00779E)
+val BrandBlueLight = AccentPrimary
+val BrandTeal = SemanticSuccess
+val HeroOverdueStart = Color(0xFF3A0D14)
+val HeroOverdueEnd = SemanticDanger
+val WarnAmber = SemanticWarning
+val DangerRed = SemanticDanger
+val OkGreen = SemanticSuccess
+
+val LocalIsDarkTheme = staticCompositionLocalOf { true }
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF0E4D92),
+    primary = Color(0xFF00779E),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFDBEAFE),
-    onPrimaryContainer = Color(0xFF0A2A52),
-    secondary = Color(0xFF0D9488),
+    primaryContainer = Color(0xFFD6F7FF),
+    onPrimaryContainer = Color(0xFF002635),
+    secondary = Color(0xFF008F4C),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFCCFBF1),
-    onSecondaryContainer = Color(0xFF042F2E),
-    background = Color(0xFFF3F6FA),
-    onBackground = Color(0xFF0F172A),
+    secondaryContainer = Color(0xFFD1FAE5),
+    onSecondaryContainer = Color(0xFF002914),
+    tertiary = Color(0xFFD97706),
+    onTertiary = Color.White,
+    background = Color(0xFFF4F7FA),
+    onBackground = Color(0xFF0D1117),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFE8EEF5),
-    onSurfaceVariant = Color(0xFF475569),
+    onSurface = Color(0xFF0D1117),
+    surfaceVariant = Color(0xFFE9EFF5),
+    onSurfaceVariant = Color(0xFF4B5563),
     outline = Color(0xFFCBD5E1),
-    outlineVariant = Color(0xFFE2E8F0),
+    outlineVariant = Color(0xFFDCE3EC),
     error = Color(0xFFDC2626),
-    onError = Color.White
+    onError = Color.White,
+    errorContainer = Color(0xFFFEE2E2),
+    onErrorContainer = Color(0xFF7F1D1D)
 )
 
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFF38BDF8),
-    onPrimary = Color(0xFF041C2C),
-    primaryContainer = Color(0xFF0C3654),
-    onPrimaryContainer = Color(0xFFE0F2FE),
-    secondary = Color(0xFF2DD4BF),
-    onSecondary = Color(0xFF042F2E),
-    secondaryContainer = Color(0xFF0F3D39),
-    onSecondaryContainer = Color(0xFFCCFBF1),
-    background = Color(0xFF080D16),
-    onBackground = Color(0xFFF1F5F9),
-    surface = Color(0xFF111927),
-    onSurface = Color(0xFFF8FAFC),
-    surfaceVariant = Color(0xFF1B263B),
-    onSurfaceVariant = Color(0xFF94A3B8),
-    outline = Color(0xFF334155),
-    outlineVariant = Color(0xFF223047),
-    error = Color(0xFFF87171),
-    onError = Color(0xFF3B0A0A)
+private val AmoledDarkColors = darkColorScheme(
+    primary = AccentPrimary,
+    onPrimary = AmoledBlack,
+    primaryContainer = Color(0xFF072B36),
+    onPrimaryContainer = Color(0xFFE0FCFF),
+    secondary = SemanticSuccess,
+    onSecondary = AmoledBlack,
+    secondaryContainer = Color(0xFF082E1C),
+    onSecondaryContainer = Color(0xFFD6FDE8),
+    tertiary = SemanticWarning,
+    onTertiary = AmoledBlack,
+    tertiaryContainer = Color(0xFF332200),
+    onTertiaryContainer = Color(0xFFFFE7B3),
+    background = AmoledBlack,
+    onBackground = TextPrimaryDark,
+    surface = AmoledSurface,
+    onSurface = TextPrimaryDark,
+    surfaceVariant = AmoledSurfaceVariant,
+    onSurfaceVariant = TextSecondaryDark,
+    outline = AmoledOutline,
+    outlineVariant = AmoledOutline,
+    error = SemanticDanger,
+    onError = AmoledBlack,
+    errorContainer = Color(0xFF331114),
+    onErrorContainer = Color(0xFFFFDADA)
 )
 
 private val ModernShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(26.dp)
 )
 
 private val ModernTypography = Typography(
@@ -94,14 +125,14 @@ private val ModernTypography = Typography(
     ),
     titleMedium = TextStyle(
         fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-        lineHeight = 22.sp,
+        fontSize = 15.5.sp,
+        lineHeight = 21.sp,
         letterSpacing = (-0.1).sp
     ),
     titleSmall = TextStyle(
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
-        lineHeight = 20.sp
+        lineHeight = 19.sp
     ),
     bodyMedium = TextStyle(
         fontWeight = FontWeight.Normal,
@@ -111,7 +142,7 @@ private val ModernTypography = Typography(
     bodySmall = TextStyle(
         fontWeight = FontWeight.Normal,
         fontSize = 12.5.sp,
-        lineHeight = 18.sp
+        lineHeight = 17.sp
     ),
     labelLarge = TextStyle(
         fontWeight = FontWeight.SemiBold,
@@ -124,7 +155,7 @@ private val ModernTypography = Typography(
         lineHeight = 16.sp
     ),
     labelSmall = TextStyle(
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 11.sp,
         lineHeight = 14.sp
     )
@@ -142,14 +173,30 @@ fun MyServisTheme(
         ThemeMode.DARK -> true
     }
 
+    val colorScheme = if (dark) AmoledDarkColors else LightColors
     val strings = AppStringsProvider.forLanguage(appLanguage)
+    val view = LocalView.current
+
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window
+            if (window != null) {
+                window.statusBarColor = colorScheme.background.toArgb()
+                window.navigationBarColor = colorScheme.surface.toArgb()
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !dark
+                controller.isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
 
     CompositionLocalProvider(
         LocalAppLanguage provides appLanguage,
-        LocalAppStrings provides strings
+        LocalAppStrings provides strings,
+        LocalIsDarkTheme provides dark
     ) {
         MaterialTheme(
-            colorScheme = if (dark) DarkColors else LightColors,
+            colorScheme = colorScheme,
             shapes = ModernShapes,
             typography = ModernTypography,
             content = content

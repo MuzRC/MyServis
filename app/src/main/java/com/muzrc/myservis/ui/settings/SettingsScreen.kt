@@ -1,9 +1,22 @@
 package com.muzrc.myservis.ui.settings
 
+import android.Manifest
 import android.app.Activity
+import android.app.AlarmManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.PowerManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -33,51 +45,67 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.muzrc.myservis.BuildConfig
 import com.muzrc.myservis.data.prefs.AppLanguage
 import com.muzrc.myservis.data.prefs.ThemeMode
 import com.muzrc.myservis.ui.MainViewModel
+import com.muzrc.myservis.ui.components.CollapsibleTonalCard
 import com.muzrc.myservis.ui.components.FormatUtils
-import com.muzrc.myservis.ui.components.ModernCard
+import com.muzrc.myservis.ui.components.GradientActionButton
+import com.muzrc.myservis.ui.components.InfoHelpIconButton
+import com.muzrc.myservis.ui.components.MinimalSwitchRow
 import com.muzrc.myservis.ui.components.ModernOutlinedButton
-import com.muzrc.myservis.ui.components.ModernPrimaryButton
-import com.muzrc.myservis.ui.components.SectionHeader
+import com.muzrc.myservis.ui.components.SegmentedPillRow
+import com.muzrc.myservis.ui.components.StatusPillBadge
+import com.muzrc.myservis.ui.components.TonalDarkCard
 import com.muzrc.myservis.ui.i18n.LocalAppLanguage
 import com.muzrc.myservis.ui.i18n.LocalAppStrings
+import com.muzrc.myservis.ui.theme.AccentPrimary
+import com.muzrc.myservis.ui.theme.SemanticDanger
+import com.muzrc.myservis.ui.theme.SemanticSuccess
+import com.muzrc.myservis.ui.theme.SemanticWarning
 import com.muzrc.myservis.updater.ApkDownloadService
 import com.muzrc.myservis.updater.DownloadState
 import java.io.File
+
+private enum class BackupSectionTab {
+    LOCAL,
+    CLOUD
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,6 +113,8 @@ fun SettingsScreen(vm: MainViewModel) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val lang = LocalAppLanguage.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
     val themeMode by vm.themeMode.collectAsState()
     val appLanguage by vm.appLanguage.collectAsState()
     val availableModels by vm.availableModels.collectAsState()
@@ -99,10 +129,51 @@ fun SettingsScreen(vm: MainViewModel) {
     val isCheckingUpdate by vm.isCheckingUpdate.collectAsState()
     val updateInfo by vm.updateInfo.collectAsState()
     val downloadState by ApkDownloadService.state.collectAsState()
+    val pendingAutoInstallPath by ApkDownloadService.pendingAutoInstallPath.collectAsState()
 
     var apiKeyInput by remember { mutableStateOf(vm.prefs.geminiApiKey) }
     var showApiKey by remember { mutableStateOf(false) }
     var modelMenuExpanded by remember { mutableStateOf(false) }
+    var backupTab by remember { mutableStateOf(BackupSectionTab.LOCAL) }
+    var permRefreshTick by remember { mutableIntStateOf(0) }
+
+    val aiConfigured = apiKeyInput.isNotBlank() && selectedModelId.isNotBlank()
+    var aiExpanded by remember(aiConfigured) { mutableStateOf(!aiConfigured) }
+
+    // Refresh permission badge & safely consume pending auto-install on resume (avoids install freeze)
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permRefreshTick++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(pendingAutoInstallPath, permRefreshTick) {
+        val path = pendingAutoInstallPath ?: return@LaunchedEffect
+        val apkFile = File(path)
+        if (apkFile.exists() && context.packageManager.canRequestPackageInstalls()) {
+            if (ApkDownloadService.consumePendingAutoInstall(path)) {
+                ApkDownloadService.launchInstallerSafely(context, apkFile)
+            }
+        }
+    }
+
+    val grantedPermissionsCount = remember(permRefreshTick) {
+        val notifOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        } else true
+        val cameraOk = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        val alarmOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
+        } else true
+        val installOk = context.packageManager.canRequestPackageInstalls()
+        val batteryOk = (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .isIgnoringBatteryOptimizations(context.packageName)
+        listOf(notifOk, cameraOk, alarmOk, installOk, batteryOk).count { it }
+    }
 
     val driveSignInLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -125,103 +196,96 @@ fun SettingsScreen(vm: MainViewModel) {
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. SUIS DWIBAHASA (DEFAULT ENGLISH)
-        ModernCard(verticalSpacing = 10) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    Icons.Rounded.Translate,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Text(
-                    strings.languageSectionTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Text(
-                strings.languageSubtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = appLanguage == AppLanguage.EN,
-                    onClick = { vm.setAppLanguage(AppLanguage.EN) },
-                    shape = RoundedCornerShape(12.dp),
-                    label = {
-                        Text(
-                            strings.languageEnglish,
-                            maxLines = 1,
-                            softWrap = false,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
+        // 1. GROUPED LANGUAGE & APPEARANCE CARD
+        TonalDarkCard(
+            accentColor = AccentPrimary,
+            contentPadding = PaddingValues(15.dp),
+            verticalSpacing = 12.dp
+        ) {
+            // Language selector
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Translate,
+                            contentDescription = null,
+                            tint = AccentPrimary,
+                            modifier = Modifier.size(19.dp)
                         )
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                FilterChip(
-                    selected = appLanguage == AppLanguage.MS,
-                    onClick = { vm.setAppLanguage(AppLanguage.MS) },
-                    shape = RoundedCornerShape(12.dp),
-                    label = {
                         Text(
-                            strings.languageMalay,
-                            maxLines = 1,
-                            softWrap = false,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
+                            text = strings.languageSectionTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
                         )
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        // 2. PENAMPILAN & TEMA
-        ModernCard(verticalSpacing = 10) {
-            SectionHeader(title = strings.appearanceSectionTitle)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(
-                    ThemeMode.SYSTEM to strings.themeSystem,
-                    ThemeMode.LIGHT to strings.themeLight,
-                    ThemeMode.DARK to strings.themeDark
-                ).forEach { (mode, label) ->
-                    FilterChip(
-                        selected = themeMode == mode,
-                        onClick = { vm.setThemeMode(mode) },
-                        shape = RoundedCornerShape(12.dp),
-                        label = {
-                            Text(
-                                label,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
+                    }
+                    StatusPillBadge(
+                        text = if (appLanguage == AppLanguage.EN) "EN" else "BM",
+                        accentColor = AccentPrimary
                     )
                 }
+
+                SegmentedPillRow(
+                    options = listOf(AppLanguage.EN, AppLanguage.MS),
+                    selectedOption = appLanguage,
+                    labelFor = { item ->
+                        if (item == AppLanguage.EN) strings.languageEnglish else strings.languageMalay
+                    },
+                    onOptionSelected = { vm.setAppLanguage(it) }
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+
+            // Theme selector
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = strings.appearanceSectionTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                SegmentedPillRow(
+                    options = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK),
+                    selectedOption = themeMode,
+                    labelFor = { mode ->
+                        when (mode) {
+                            ThemeMode.SYSTEM -> strings.themeSystem
+                            ThemeMode.LIGHT -> strings.themeLight
+                            ThemeMode.DARK -> strings.themeDark
+                        }
+                    },
+                    onOptionSelected = { vm.setThemeMode(it) }
+                )
             }
         }
 
-        // 3. GOOGLE AI STUDIO (DINAMIK)
-        ModernCard(verticalSpacing = 11) {
-            SectionHeader(title = strings.aiStudioSectionTitle)
+        // 2. GOOGLE AI STUDIO (BYOK - Auto-collapses when configured)
+        CollapsibleTonalCard(
+            title = strings.aiStudioSectionTitle,
+            subtitle = if (aiConfigured) {
+                availableModels.firstOrNull { it.id == selectedModelId }?.displayName ?: selectedModelId
+            } else {
+                strings.aiStudioHint
+            },
+            badgeText = if (aiConfigured) strings.badgeReady else strings.badgePending,
+            badgeColor = if (aiConfigured) SemanticSuccess else SemanticWarning,
+            accentColor = if (aiConfigured) SemanticSuccess else null,
+            helpTitle = strings.helpByokTitle,
+            helpBody = strings.helpByokBody,
+            expanded = aiExpanded,
+            onToggleExpand = { aiExpanded = !aiExpanded }
+        ) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+
             OutlinedTextField(
                 value = apiKeyInput,
                 onValueChange = { apiKeyInput = it },
@@ -233,44 +297,22 @@ fun SettingsScreen(vm: MainViewModel) {
                     IconButton(onClick = { showApiKey = !showApiKey }) {
                         Icon(
                             if (showApiKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            contentDescription = strings.toggleKeyDesc
+                            contentDescription = strings.toggleKeyDesc,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Button(
-                onClick = { vm.testApiKeyAndFetchModels(apiKeyInput) },
+            GradientActionButton(
+                text = if (isTestingKey) strings.testingApiKey else strings.testApiKeyBtn,
+                icon = Icons.Rounded.AutoAwesome,
                 enabled = !isTestingKey && apiKeyInput.isNotBlank(),
-                shape = RoundedCornerShape(14.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 46.dp)
-            ) {
-                if (isTestingKey) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.size(8.dp))
-                    Text(
-                        strings.testingApiKey,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                } else {
-                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(6.dp))
-                    Text(
-                        strings.testApiKeyBtn,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
+                loading = isTestingKey,
+                onClick = { vm.testApiKeyAndFetchModels(apiKeyInput) },
+                modifier = Modifier.fillMaxWidth()
+            )
 
             if (availableModels.isNotEmpty()) {
                 ExposedDropdownMenuBox(
@@ -314,182 +356,298 @@ fun SettingsScreen(vm: MainViewModel) {
                         }
                     }
                 }
-            } else {
-                Text(
-                    strings.aiStudioHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
 
-        // 4. GOOGLE DRIVE SYNC (OPSYENAL - appDataFolder)
-        ModernCard(verticalSpacing = 11) {
-            SectionHeader(title = strings.driveSectionTitle)
-            Text(
-                strings.driveDesc,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        // 3. GROUPED BACKUP & EXPORT CARD (Local JSON/CSV | Google Drive Cloud)
+        TonalDarkCard(
+            accentColor = if (driveEmail != null) SemanticSuccess else null,
+            contentPadding = PaddingValues(15.dp),
+            verticalSpacing = 12.dp
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = strings.localBackupSectionTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    InfoHelpIconButton(
+                        title = strings.helpDriveAppDataTitle,
+                        body = strings.helpDriveAppDataBody
+                    )
+                }
+                Spacer(Modifier.size(8.dp))
+                StatusPillBadge(
+                    text = if (driveEmail != null) strings.badgeConnected else strings.badgeLocalOnly,
+                    accentColor = if (driveEmail != null) SemanticSuccess else AccentPrimary
+                )
+            }
+
+            SegmentedPillRow(
+                options = listOf(BackupSectionTab.LOCAL, BackupSectionTab.CLOUD),
+                selectedOption = backupTab,
+                labelFor = { tab ->
+                    if (tab == BackupSectionTab.LOCAL) strings.backupTabLocal else strings.backupTabCloud
+                },
+                onOptionSelected = { backupTab = it }
             )
 
-            if (driveEmail == null) {
-                ModernOutlinedButton(
-                    text = strings.connectDriveBtn,
-                    onClick = { driveSignInLauncher.launch(vm.driveManager.getSignInIntent()) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            strings.connectedPrefix(driveEmail!!),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+            AnimatedVisibility(
+                visible = backupTab == BackupSectionTab.LOCAL,
+                enter = expandVertically(tween(200)) + fadeIn(tween(160)),
+                exit = shrinkVertically(tween(160)) + fadeOut(tween(120))
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ModernOutlinedButton(
+                            text = strings.exportJsonBtn,
+                            icon = Icons.Rounded.FileUpload,
+                            onClick = {
+                                vm.exportAllJson { f ->
+                                    FormatUtils.shareFile(context, f, "application/json", strings.shareJsonTitle)
+                                }
+                            },
+                            contentColor = AccentPrimary,
+                            borderColor = AccentPrimary.copy(alpha = 0.45f),
+                            modifier = Modifier.weight(1f)
                         )
-                        if (lastSync > 0L) {
-                            Text(
-                                strings.lastSyncPrefix(FormatUtils.formatDate(lastSync, lang)),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                        ModernOutlinedButton(
+                            text = strings.importJsonBtn,
+                            icon = Icons.Rounded.FileDownload,
+                            onClick = { importJsonLauncher.launch("application/json") },
+                            contentColor = AccentPrimary,
+                            borderColor = AccentPrimary.copy(alpha = 0.45f),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    ModernOutlinedButton(
+                        text = strings.exportCsvBtn,
+                        icon = Icons.Rounded.Download,
+                        onClick = {
+                            vm.exportAllCsv { f ->
+                                FormatUtils.shareFile(context, f, "text/csv", strings.shareCsvTitle)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = backupTab == BackupSectionTab.CLOUD,
+                enter = expandVertically(tween(200)) + fadeIn(tween(160)),
+                exit = shrinkVertically(tween(160)) + fadeOut(tween(120))
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (driveEmail == null) {
+                        Text(
+                            text = strings.driveDesc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        ModernOutlinedButton(
+                            text = strings.connectDriveBtn,
+                            icon = Icons.Rounded.CloudUpload,
+                            onClick = { driveSignInLauncher.launch(vm.driveManager.getSignInIntent()) },
+                            contentColor = AccentPrimary,
+                            borderColor = AccentPrimary.copy(alpha = 0.48f),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = strings.connectedPrefix(driveEmail!!),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (lastSync > 0L) {
+                                    Text(
+                                        text = strings.lastSyncPrefix(FormatUtils.formatDate(lastSync, lang)),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            TextButton(onClick = { vm.signOutDrive() }) {
+                                Text(strings.signOut, color = SemanticDanger, maxLines = 1, softWrap = false)
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+
+                        MinimalSwitchRow(
+                            title = strings.autoSyncLabel,
+                            checked = driveAutoSync,
+                            onCheckedChange = { vm.setDriveAutoSync(it) }
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            GradientActionButton(
+                                text = strings.backup,
+                                icon = Icons.Rounded.CloudUpload,
+                                enabled = !isSyncingDrive,
+                                loading = isSyncingDrive,
+                                onClick = { vm.uploadBackupToDrive() },
+                                modifier = Modifier.weight(1f)
+                            )
+                            ModernOutlinedButton(
+                                text = strings.restore,
+                                icon = Icons.Rounded.CloudDownload,
+                                enabled = !isSyncingDrive,
+                                onClick = { vm.restoreBackupFromDrive() },
+                                contentColor = AccentPrimary,
+                                borderColor = AccentPrimary.copy(alpha = 0.45f),
+                                modifier = Modifier.weight(1f)
                             )
                         }
                     }
-                    TextButton(onClick = { vm.signOutDrive() }) {
-                        Text(strings.signOut, maxLines = 1, softWrap = false)
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        strings.autoSyncLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.size(8.dp))
-                    Switch(checked = driveAutoSync, onCheckedChange = { vm.setDriveAutoSync(it) })
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    ModernPrimaryButton(
-                        text = strings.backup,
-                        icon = Icons.Rounded.CloudUpload,
-                        enabled = !isSyncingDrive,
-                        onClick = { vm.uploadBackupToDrive() },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModernOutlinedButton(
-                        text = strings.restore,
-                        icon = Icons.Rounded.CloudDownload,
-                        enabled = !isSyncingDrive,
-                        onClick = { vm.restoreBackupFromDrive() },
-                        modifier = Modifier.weight(1f)
-                    )
                 }
             }
         }
 
-        // 5. EKSPORT & BACKUP LOKAL (JSON / CSV)
-        ModernCard(verticalSpacing = 11) {
-            SectionHeader(title = strings.localBackupSectionTitle)
+        // 4. MANUAL APP UPDATES (GitHub Foreground Service + Screen-Off Safe + Auto-Install)
+        val isDownloading = downloadState is DownloadState.Downloading
+        val hasUpdate = updateInfo?.isUpdateAvailable == true
+        val updateCardAccent = when {
+            downloadState is DownloadState.Error -> SemanticDanger
+            isDownloading -> AccentPrimary
+            hasUpdate -> SemanticWarning
+            updateInfo != null -> SemanticSuccess
+            else -> null
+        }
+
+        TonalDarkCard(
+            accentColor = updateCardAccent,
+            contentPadding = PaddingValues(15.dp),
+            verticalSpacing = 11.dp
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                ModernOutlinedButton(
-                    text = strings.exportJsonBtn,
-                    icon = Icons.Rounded.FileUpload,
-                    onClick = {
-                        vm.exportAllJson { f ->
-                            FormatUtils.shareFile(context, f, "application/json", strings.shareJsonTitle)
-                        }
-                    },
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.weight(1f)
-                )
-                ModernOutlinedButton(
-                    text = strings.importJsonBtn,
-                    icon = Icons.Rounded.FileDownload,
-                    onClick = { importJsonLauncher.launch("application/json") },
-                    modifier = Modifier.weight(1f)
-                )
+                ) {
+                    Text(
+                        text = strings.appUpdateSectionTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    InfoHelpIconButton(
+                        title = strings.helpBackgroundUpdateTitle,
+                        body = strings.helpBackgroundUpdateBody
+                    )
+                }
+                Spacer(Modifier.size(8.dp))
+                when {
+                    isDownloading -> StatusPillBadge(
+                        text = strings.badgeLiveDownload,
+                        accentColor = AccentPrimary,
+                        pulsing = true
+                    )
+                    hasUpdate -> StatusPillBadge(
+                        text = strings.badgeUpdateReady,
+                        accentColor = SemanticWarning,
+                        pulsing = true
+                    )
+                    updateInfo != null -> StatusPillBadge(
+                        text = strings.badgeUpToDate,
+                        accentColor = SemanticSuccess
+                    )
+                }
             }
-            ModernOutlinedButton(
-                text = strings.exportCsvBtn,
-                icon = Icons.Rounded.Download,
-                onClick = {
-                    vm.exportAllCsv { f ->
-                        FormatUtils.shareFile(context, f, "text/csv", strings.shareCsvTitle)
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
 
-        // 6. KEMAS KINI MANUAL GITHUB (FOREGROUND SERVICE)
-        ModernCard(verticalSpacing = 11) {
-            SectionHeader(title = strings.appUpdateSectionTitle)
             Text(
-                strings.currentVersionInfo(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+                text = strings.currentVersionInfo(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Button(
-                onClick = { vm.checkForAppUpdate() },
-                enabled = !isCheckingUpdate,
-                shape = RoundedCornerShape(14.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 46.dp)
-            ) {
-                if (isCheckingUpdate) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.size(8.dp))
-                    Text(
-                        strings.checkingGithub,
-                        maxLines = 1,
-                        softWrap = false,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                } else {
-                    Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(6.dp))
-                    Text(
-                        strings.checkUpdateBtn,
-                        maxLines = 1,
-                        softWrap = false,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+            if (!hasUpdate) {
+                GradientActionButton(
+                    text = if (isCheckingUpdate) strings.checkingGithub else strings.checkUpdateBtn,
+                    icon = Icons.Rounded.SystemUpdate,
+                    enabled = !isCheckingUpdate && !isDownloading,
+                    loading = isCheckingUpdate,
+                    onClick = { vm.checkForAppUpdate() },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                ModernOutlinedButton(
+                    text = if (isCheckingUpdate) strings.checkingGithub else strings.checkUpdateBtn,
+                    icon = Icons.Rounded.SystemUpdate,
+                    enabled = !isCheckingUpdate && !isDownloading,
+                    onClick = { vm.checkForAppUpdate() },
+                    contentColor = AccentPrimary,
+                    borderColor = AccentPrimary.copy(alpha = 0.45f),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             updateInfo?.let { info ->
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                Text(
-                    if (info.isUpdateAvailable) strings.newVersionAvailable(info.versionName)
-                    else strings.latestVersionLabel(info.versionName),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(info.releaseNotes, style = MaterialTheme.typography.bodySmall)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = if (info.isUpdateAvailable) {
+                            strings.newVersionAvailable(info.versionName)
+                        } else {
+                            strings.latestVersionLabel(info.versionName)
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (info.isUpdateAvailable) SemanticWarning else SemanticSuccess
+                    )
+                    Text(
+                        text = info.releaseNotes,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 if (info.isUpdateAvailable) {
-                    ModernPrimaryButton(
+                    GradientActionButton(
                         text = strings.downloadInstallBtn,
-                        enabled = downloadState !is DownloadState.Downloading,
+                        icon = Icons.Rounded.Download,
+                        enabled = !isDownloading,
+                        loading = isDownloading,
                         onClick = { vm.startApkDownload(info) },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -499,14 +657,16 @@ fun SettingsScreen(vm: MainViewModel) {
             when (val st = downloadState) {
                 is DownloadState.Downloading -> {
                     Text(
-                        strings.downloadingProgress(st.progress),
-                        style = MaterialTheme.typography.labelMedium
+                        text = strings.downloadingProgress(st.progress),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = AccentPrimary,
+                        fontWeight = FontWeight.SemiBold
                     )
                     val frac = (st.progress / 100f).coerceIn(0f, 1f)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(8.dp)
+                            .height(9.dp)
                             .clip(RoundedCornerShape(50))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                     ) {
@@ -516,7 +676,9 @@ fun SettingsScreen(vm: MainViewModel) {
                                     .fillMaxWidth(frac)
                                     .fillMaxHeight()
                                     .clip(RoundedCornerShape(50))
-                                    .background(MaterialTheme.colorScheme.primary)
+                                    .background(
+                                        Brush.horizontalGradient(listOf(AccentPrimary, SemanticSuccess))
+                                    )
                             )
                         }
                     }
@@ -524,29 +686,64 @@ fun SettingsScreen(vm: MainViewModel) {
                 is DownloadState.Completed -> {
                     ModernOutlinedButton(
                         text = strings.openApkInstallerBtn,
+                        icon = Icons.Rounded.SystemUpdate,
                         onClick = {
                             val f = File(st.apkPath)
-                            if (f.exists()) {
-                                runCatching { context.startActivity(ApkDownloadService.createInstallIntent(context, f)) }
-                            }
+                            ApkDownloadService.launchInstallerSafely(context, f)
                         },
+                        contentColor = SemanticSuccess,
+                        borderColor = SemanticSuccess.copy(alpha = 0.55f),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
                 is DownloadState.Error -> {
                     Text(
-                        strings.downloadErrorPrefix(st.message),
+                        text = strings.downloadErrorPrefix(st.message),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = SemanticDanger
                     )
                 }
                 else -> {}
             }
         }
 
-        // 7. KEBENARAN & PERINGATAN
-        ModernCard(verticalSpacing = 11) {
-            SectionHeader(title = strings.permissionsSectionTitle)
+        // 5. PERMISSIONS & REMINDERS CARD (Glanceable x/5 Ratio Badge + '?' Help)
+        val allPermsOk = grantedPermissionsCount == 5
+        TonalDarkCard(
+            accentColor = if (allPermsOk) SemanticSuccess else SemanticWarning,
+            contentPadding = PaddingValues(15.dp),
+            verticalSpacing = 11.dp
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = strings.permissionsSectionTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    InfoHelpIconButton(
+                        title = strings.helpExactAlarmTitle,
+                        body = strings.helpExactAlarmBody
+                    )
+                }
+                Spacer(Modifier.size(8.dp))
+                StatusPillBadge(
+                    text = strings.permissionsRatioBadge(grantedPermissionsCount, 5),
+                    accentColor = if (allPermsOk) SemanticSuccess else SemanticWarning
+                )
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -555,12 +752,16 @@ fun SettingsScreen(vm: MainViewModel) {
                     text = strings.permissionsBtn,
                     icon = Icons.Rounded.Security,
                     onClick = { vm.reopenOnboarding() },
+                    contentColor = if (allPermsOk) SemanticSuccess else SemanticWarning,
+                    borderColor = (if (allPermsOk) SemanticSuccess else SemanticWarning).copy(alpha = 0.5f),
                     modifier = Modifier.weight(1f)
                 )
                 ModernOutlinedButton(
                     text = strings.checkNotifBtn,
                     icon = Icons.Rounded.NotificationsActive,
                     onClick = { vm.testReminderNow() },
+                    contentColor = AccentPrimary,
+                    borderColor = AccentPrimary.copy(alpha = 0.45f),
                     modifier = Modifier.weight(1f)
                 )
             }
