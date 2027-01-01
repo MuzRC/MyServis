@@ -1,10 +1,10 @@
 {
-  "versionCode": 19,
-  "versionName": "1.0.19",
-  "latestVersion": "1.0.19",
-  "apkUrl": "https://github.com/MuzRC/MyServis/releases/download/v1.0.19/MyServis-v1.0.19-signed.apk",
-  "downloadUrl": "https://github.com/MuzRC/MyServis/releases/download/v1.0.19/MyServis-v1.0.19-signed.apk",
+  "versionCode": 21,
+  "versionName": "1.0.21",
+  "latestVersion": "1.0.21",
+  "apkUrl": "https://github.com/MuzRC/MyServis/releases/download/v1.0.21/MyServis-v1.0.21-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/MyServis/releases/download/v1.0.21/MyServis-v1.0.21-signed.apk",
   "size": 2908231,
-  "releaseNotes": "- Memperkenalkan reka bentuk gelap (AMOLED Dark) baharu yang lebih minimalis, selesa pada mata dan menjimatkan bateri.\n- Paparan utama, senarai rekod, kenderaan, dan tetapan kini lebih kemas serta mudah digunakan.\n- Kemas kini paparan panduan bermula (onboarding) agar lebih menarik untuk pengguna baharu.\n- Ikon aplikasi baharu yang lebih segar dan moden.\n- Penambahbaikan pada sistem kemas kini aplikasi untuk pengalaman yang lebih lancar.",
+  "releaseNotes": "- Paparan maklumat kenderaan kini lebih lengkap dengan tambahan tarikh pendaftaran dan umur kenderaan.\n- Kenali status kenderaan anda dengan mudah melalui lencana kategori baharu (Baru, Sederhana, Lama, atau Antik).",
   "updatedAt": "2027-01-01"
 }
